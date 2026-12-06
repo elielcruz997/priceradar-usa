@@ -27,3 +27,17 @@ class CatalogTests(unittest.TestCase):
             lookup.assert_not_called()
             self.assertEqual(c.call("/api/grocery-catalog","q=bread")[0][0],"200 OK")
             lookup.assert_called_once_with("bread")
+
+    def test_catalog_failure_and_local_throttle_are_distinct(self):
+        import grocery_catalog
+        from providers import ProviderError
+        c=HostedTests()
+        with patch("hosted.grocery_catalog.search",side_effect=grocery_catalog.CatalogLimited("Cooling down")):
+            self.assertEqual(c.call("/api/grocery-catalog","q=bread")[0][0],"429 Too Many Requests")
+        with patch("hosted.grocery_catalog.search",side_effect=grocery_catalog.CatalogUnavailable("Unavailable")):
+            self.assertEqual(c.call("/api/grocery-catalog","q=bread")[0][0],"503 Service Unavailable")
+        with patch.object(grocery_catalog,"reserve"), patch.object(grocery_catalog,"request_json",side_effect=ProviderError("Retailer denied access. Check the key and API permissions.")), patch.object(grocery_catalog,"_blocked_until",-100.):
+            with self.assertRaises(grocery_catalog.CatalogUnavailable):
+                grocery_catalog.search("bread")
+            self.assertGreater(grocery_catalog._blocked_until,grocery_catalog.monotonic()+3500)
+        self.assertEqual(urlsplit(search_url("bread")).hostname,"world.openfoodfacts.org")
