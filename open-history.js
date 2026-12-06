@@ -1,0 +1,86 @@
+"use strict";
+(function(){
+ const $=id=>document.getElementById(id);
+ const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ const svg=(tag,attrs={})=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
+ let dataset=null,busy=false;
+ const storeLabel=r=>r.store+" · "+[r.city,r.zip].filter(Boolean).join(" ")+" · Store "+r.store_id;
+ function reset(){
+   dataset=null;$("open-result").hidden=true;$("open-discovery").replaceChildren();$("open-chart").replaceChildren();$("open-table").replaceChildren();$("open-match").textContent="";
+ }
+ async function load(code){
+   if(busy)return;busy=true;reset();
+   $("open-search").disabled=true;$("open-sample").disabled=true;
+   $("open-status").textContent="Checking the open dataset…";
+   try{
+     const res=await fetch("/api/open-history?"+new URLSearchParams(code?{gtin:code}:{sample:"1"}),{cache:"no-store"});
+     if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.error||"Open Prices lookup unavailable. Try again later.");}
+     const data=await res.json();
+     if(!Array.isArray(data.rows)||data.license!=="ODbL 1.0")throw Error("Unexpected data format.");
+     const note=data.partial?" Results may be incomplete (bounded dataset query).":"";
+     $("open-status").textContent=data.rows.length+" eligible US observations returned."+note;
+     if(!data.rows.length){$("open-status").textContent="No eligible US unit-price observations returned. Coverage is limited; this does not establish that the product is unavailable."+note;return;}
+     if(!code){
+       const products=new Map();
+       for(const r of data.rows)if(!products.has(r.gtin))products.set(r.gtin,r);
+       const list=el("ul");
+       for(const r of [...products.values()].slice(0,20)){
+         const li=el("li"), button=el("button","Use barcode "+r.product_code,"secondary");
+         button.type="button";button.addEventListener("click",()=>{$("open-code").value=r.product_code;$("open-code").focus();$("open-status").textContent="Barcode selected. Click Find price history to search.";});
+         li.append(el("p",r.product+" · "+r.day+" · "+money(r.cents)),button);list.append(li);
+       }
+       $("open-discovery").append(el("h3","Recent contributed sample products"),list);return;
+     }
+     dataset=data;
+     $("open-product").textContent=data.rows[0].product+" · GTIN "+data.rows[0].gtin;
+     const stores=new Map(data.rows.map(r=>[String(r.store_id),r]));
+     $("open-store").replaceChildren();
+     for(const [id,r] of stores){const option=el("option",storeLabel(r));option.value=id;$("open-store").append(option);}
+     $("open-result").hidden=false;draw();
+   }catch(e){$("open-status").textContent=e.message;}
+   finally{busy=false;$("open-search").disabled=false;$("open-sample").disabled=false;}
+ }
+ function draw(){
+   if(!dataset)return;
+   const end=Date.parse(dataset.retrieved_on+"T00:00:00Z");
+   const start=end-Number($("open-range").value)*86400000;
+   const rows=dataset.rows.filter(r=>String(r.store_id)===$("open-store").value&&Date.parse(r.day)>=start).sort((a,b)=>a.day.localeCompare(b.day)||a.id-b.id);
+   $("open-chart").replaceChildren();$("open-table").replaceChildren();$("open-metrics").replaceChildren();
+   $("open-match").textContent="";
+   if(!rows.length){$("open-match").textContent="No observations in this range. Try a longer range or another store.";return;}
+   const latestDay=rows[rows.length-1].day, latest=rows.filter(r=>r.day===latestDay);
+   const amounts=rows.map(r=>r.cents);
+   const low=Math.min(...amounts),high=Math.max(...amounts);
+   for(const [label,value] of [["Lowest observed",money(low)],["Highest observed",money(high)],["Latest observation date",latestDay]]){
+     const n=el("div");n.append(el("span",label),el("strong",value));$("open-metrics").append(n);
+   }
+   const min=Math.max(0,low-Math.max(25,Math.round((high-low)*.15))),max=high+Math.max(25,Math.round((high-low)*.15));
+   const chart=svg("svg",{viewBox:"0 0 640 300","aria-hidden":"true",class:"history-svg"});
+   const x=d=>90+(Date.parse(d)-start)/(end-start)*500,y=v=>250-(v-min)/(max-min)*205;
+   for(let i=0;i<=4;i++){const value=min+(max-min)*i/4;chart.append(svg("line",{x1:90,y1:y(value),x2:590,y2:y(value),class:"chart-grid"}));const label=svg("text",{x:82,y:y(value)+4,"text-anchor":"end",class:"chart-label"});label.textContent=money(Math.round(value));chart.append(label);}
+   for(const r of rows){const point=svg("circle",{cx:x(r.day),cy:y(r.cents),r:5,class:r.discounted?"series-1":"series-0"});const tip=svg("title");tip.textContent=r.day+" · "+money(r.cents)+(r.discounted?" · discounted":"");point.append(tip);chart.append(point);}
+   for(const [pos,label] of [[90,new Date(start).toISOString().slice(0,10)],[590,dataset.retrieved_on]]){const n=svg("text",{x:pos,y:280,"text-anchor":pos===90?"start":"end",class:"chart-label"});n.textContent=label;chart.append(n);}
+   const raw=$("open-target").value, cents=Math.round(Number(raw)*100);
+   const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(cents)&&cents>0&&cents<=100000000;
+   if(valid&&cents>=min&&cents<=max)chart.append(svg("line",{x1:90,y1:y(cents),x2:590,y2:y(cents),class:"chart-target","stroke-dasharray":"6 5"}));
+   $("open-chart").append(chart,el("p","Green: regular recorded price · Blue: discounted observation · Dashed: target if within scale. Dots show observations, not interpolated daily prices.","fine"));
+   if(valid){
+     const matches=latest.filter(r=>r.cents<=cents);
+     $("open-match").textContent=matches.length?"Historical target match: "+matches.length+" observation(s) on "+latestDay+" were at or below "+money(cents)+". Not a current offer. No notification sent.":"None of the observations on the latest recorded day ("+latestDay+") met "+money(cents)+". No notification sent.";
+   }else $("open-match").textContent=raw?"Enter a valid target price.":"Enter an optional target to compare with the latest recorded day.";
+   const table=el("table"),head=el("thead"),tr=el("tr");
+   for(const h of ["Date","Store location","Observed unit price","Price type"])tr.append(el("th",h));head.append(tr);table.append(head);
+   const body=el("tbody");for(const r of rows.slice().reverse()){const tr=el("tr");for(const v of [r.day,storeLabel(r),money(r.cents),r.discounted?"Discounted":"Regular"])tr.append(el("td",v));body.append(tr);}table.append(body);$("open-table").append(table);
+ }
+ $("open-form").addEventListener("submit",e=>{e.preventDefault();load($("open-code").value.trim());});
+ $("open-sample").addEventListener("click",()=>load(null));
+ for(const id of ["open-store","open-range"])$(id).addEventListener("change",draw);
+ $("open-target").addEventListener("input",draw);
+ $("open-download").addEventListener("click",()=>{
+   if(!dataset)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify(dataset,null,2)],{type:"application/json"}));
+   const a=el("a");a.href=url;a.download="open-prices-observations-odbl.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ window.addEventListener("pagehide",reset);
+})();
