@@ -2,7 +2,7 @@
 -- Never import Best Buy or eBay API data without separate written archiving rights.
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS price_history;
-REVOKE ALL ON SCHEMA price_history FROM PUBLIC;
+REVOKE ALL ON SCHEMA price_history FROM PUBLIC, anon, authenticated;
 CREATE TABLE IF NOT EXISTS price_history.sources (
     source_id text PRIMARY KEY CHECK (length(source_id) BETWEEN 1 AND 80),
     retailer text NOT NULL CHECK (length(retailer) BETWEEN 1 AND 120),
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS price_history.observations (
 CREATE INDEX IF NOT EXISTS observations_product_time
 ON price_history.observations(gtin, condition, fulfillment, location_key, observed_at DESC);
 CREATE OR REPLACE FUNCTION price_history.enforce_archive_permission()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM price_history.sources
@@ -47,9 +47,13 @@ $$;
 DROP TRIGGER IF EXISTS check_archive_permission ON price_history.observations;
 CREATE TRIGGER check_archive_permission BEFORE INSERT OR UPDATE ON price_history.observations
 FOR EACH ROW EXECUTE FUNCTION price_history.enforce_archive_permission();
-CREATE OR REPLACE VIEW price_history.displayable_observations AS
+CREATE OR REPLACE VIEW price_history.displayable_observations WITH (security_invoker = true) AS
 SELECT o.*, s.retailer FROM price_history.observations o
 JOIN price_history.sources s USING (source_id)
 WHERE s.archive_allowed AND s.display_allowed AND s.valid_until > now();
-REVOKE ALL ON ALL TABLES IN SCHEMA price_history FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA price_history FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA price_history FROM PUBLIC, anon, authenticated;
+ALTER TABLE price_history.sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE price_history.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE price_history.observations ENABLE ROW LEVEL SECURITY;
 COMMIT;
