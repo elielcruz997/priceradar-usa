@@ -1,0 +1,195 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const providerNames = {
+  bestbuy: "Best Buy", ebay: "eBay", authorized: "Authorized feed", demo: "Fictional demo"
+};
+const safePrice = (n) => Number.isSafeInteger(n) && n >= 0;
+const money = (n) => safePrice(n) ? currency.format(n / 100) : "Unknown";
+const providerKey = (name) => String(name || "").toLowerCase().replace(/[^a-z]/g, "");
+const providerName = (name) => providerNames[providerKey(name)] || String(name || "Source");
+const dateTime = (value) => {
+  const d = new Date(value || NaN);
+  return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US") : "time not reported";
+};
+const sum = (offer) => {
+  const total = offer.price_cents + offer.shipping_cents;
+  return safePrice(offer.price_cents) && safePrice(offer.shipping_cents) && safePrice(total) ? total : null;
+};
+function el(tag, value, className) {
+  const element = document.createElement(tag);
+  if (value !== undefined) element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+function status(id, message, error = false) {
+  const target = $(id);
+  target.textContent = message;
+  target.dataset.error = String(error);
+}
+function httpsLink(value, label) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    const a = el("a", label);
+    a.href = url.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  } catch {
+    return null;
+  }
+}
+function button(label, fn, className = "secondary") {
+  const b = el("button", label, className);
+  b.type = "button";
+  b.addEventListener("click", fn);
+  return b;
+}
+async function request(path, options = {}) {
+  const response = await fetch(path, { ...options, cache: "no-store" });
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server returned an unreadable response. Check the hosted backend and try again.");
+  }
+  if (!response.ok) {
+    throw new Error(typeof data?.error === "string" ? data.error : "The request could not be completed.");
+  }
+  return data;
+}
+
+let storeGeneration = 0;
+let lastOffers = [], lastZip = "", lastQuery = "";
+
+async function showStores(offer, zip) {
+  const stamp = ++storeGeneration;
+  $("store-panel").hidden = false;
+  $("stores").replaceChildren();
+  status("stores-status", "Checking Best Buy pickup availability…");
+  try {
+    const { stores = [] } = await request("/api/stores?" + new URLSearchParams({ sku: offer.sku, zip }));
+    if (stamp !== storeGeneration) return;
+    if (!stores.length) {
+      status("stores-status", "Best Buy reported no nearby stores with pickup for this SKU.");
+      return;
+    }
+    const items = stores.map((store) => {
+      const city = [store.city, store.state, store.postal_code].filter(Boolean).join(" ");
+      const distance = store.distance === null || store.distance === undefined || store.distance === "" ? NaN : Number(store.distance);
+      const note = [Number.isFinite(distance) && distance >= 0 ? distance.toFixed(1) + " mi" : "", store.low_stock === true ? "Low stock" : ""].filter(Boolean);
+      return el("li", [store.name, city, ...note].filter(Boolean).join(" · "));
+    });
+    $("stores").append(...items);
+    status("stores-status", "Pickup reported for " + offer.title + " near " + zip + ". The online price may differ in store.");
+  } catch (error) {
+    if (stamp === storeGeneration) status("stores-status", error.message, true);
+  }
+}
+
+function showSources(sources) {
+  const list = $("sources");
+  list.replaceChildren();
+  for (const source of sources) {
+    const summary = String(source.message || source.status || "").slice(0, 240);
+    const item = el("li");
+    item.append(el("strong", providerName(source.provider)), document.createTextNode(summary ? ": " + summary : ""));
+    list.append(item);
+  }
+  list.hidden = !list.childElementCount;
+}
+
+function renderOffers(offers, zip) {
+  const liveFirst = (offer) => providerKey(offer.provider) === "demo" ? 1 : 0;
+  const selected = $("retailer").value;
+  const exact = $("match").value === "gtin";
+  const gtin = (s) => /^\d{8,14}$/.test(String(s || "")) ? String(s).replace(/^0+/, "") : null;
+  const wanted = gtin(lastQuery);
+  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted));
+  const order = [...filtered].sort((a, b) => liveFirst(a) - liveFirst(b)
+    || ($("sort").value === "item" ? (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity) : (sum(a) ?? Infinity) - (sum(b) ?? Infinity))
+    || (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity));
+  const rows = order.map((offer) => {
+    const row = el("tr");
+    const title = el("td");
+    const availability = offer.available === true ? "Reported online stock" : offer.available === false ? "Not reported available online" : "";
+    const details = [providerName(offer.provider), offer.condition, availability, offer.gtin ? "GTIN " + offer.gtin : "", offer.sku ? "SKU " + offer.sku : ""].filter(Boolean);
+    title.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
+    if (offer.observed_at) title.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    const actions = el("td"), group = el("div", undefined, "offer-actions");
+    const link = httpsLink(offer.url, "Open source");
+    if (link) {
+      link.setAttribute("aria-label", "Open original offer for " + offer.title + " (new tab)");
+      group.append(link);
+    }
+    if (offer.sku && zip && providerKey(offer.provider) === "bestbuy") {
+      group.append(button("Nearby pickup", () => showStores(offer, zip)));
+    }
+
+    if (!group.childElementCount) group.append(el("span", "—"));
+    actions.append(group);
+    row.append(title, el("td", money(offer.price_cents)), el("td", money(offer.shipping_cents)), el("td", money(sum(offer))), actions);
+    return row;
+  });
+  $("offers").replaceChildren(...rows);
+  $("offer-wrap").hidden = !rows.length;
+}
+
+$("search-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const q = $("query").value.trim();
+  const zip = $("zip").value.trim();
+  const pickup = $("pickup").checked;
+  if (!q) {
+    status("search-status", "Enter a product name or GTIN to search.", true);
+    $("query").focus();
+    return;
+  }
+  if (pickup && !zip) {
+    status("search-status", "Enter a five-digit US ZIP code to look for pickup.", true);
+    $("zip").focus();
+    return;
+  }
+  storeGeneration++;
+  $("store-panel").hidden = true;
+  showSources([]);
+  lastOffers = []; lastZip = zip; lastQuery = q;
+  renderOffers([], zip);
+  $("search-button").disabled = true;
+  status("search-status", "Checking connected sources…");
+  try {
+    const { offers = [], sources = [] } = await request("/api/search?" + new URLSearchParams({ q, zip, pickup: pickup ? "1" : "0" }));
+    showSources(sources);
+    lastOffers = offers;
+    renderOffers(offers, zip);
+    const demo = offers.filter((offer) => providerKey(offer.provider) === "demo").length;
+    const found = offers.length - demo;
+    if (found || demo) {
+      const summary = [
+        found ? found + " candidate " + (found === 1 ? "offer" : "offers") : "",
+        demo ? demo + " fictional demo " + (demo === 1 ? "offer" : "offers") : ""
+      ].filter(Boolean).join(" and ");
+      status("search-status", summary + " for “" + q + "”" + (zip ? " near or shipping to " + zip : "") + ".");
+    } else {
+      status("search-status", "No offers returned for “" + q + "”. Try an exact model or GTIN, and check the sources listed below.");
+    }
+  } catch (error) {
+    status("search-status", error.message, true);
+  } finally {
+    $("search-button").disabled = false;
+  }
+});
+
+
+for (const id of ["retailer", "match", "sort"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme").textContent = dark ? "Light mode" : "Dark mode";
+}
+setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme !== "dark"));
+request("/api/status").then(data => {
+  $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
+}).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
