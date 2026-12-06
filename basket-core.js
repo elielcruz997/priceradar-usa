@@ -68,8 +68,41 @@
     if(iphone(query)&&iphone(title)&&iphone(query)!==iphone(title))return -1;
     return [...new Set(q)].reduce((a,x)=>a+(t.has(x)?(/^m\d+$|^\d+(?:gb|tb)$/.test(x)?3:1):0),0);
   }
+  function carrier(title){
+    const t=String(title||"").toLowerCase();
+    // Contradictory claims stay unknown; never infer unlocked from a carrier name.
+    const unlocked=/\b(?:factory |fully |sim |network )?unlocked\b/.test(t)&&!/\b(?:not|never)\s+unlocked\b|\b(?:unlocked only after|can be unlocked|unlockable)\b/.test(t);
+    const locked=/\b(?:carrier|network|sim)[ -]locked\b|\blocked\b|\b(?:not|never)\s+unlocked\b/.test(t);
+    const hits=[["att",/\b(?:at\s*&\s*t|att)\b/],["verizon",/\bverizon\b/],["tmobile",/\bt[ -]?mobile\b/]].filter(x=>x[1].test(t)).map(x=>x[0]);
+    const restricted=/\bonly\b|\b(?:carrier|network|sim)[ -]locked\b|\blocked\b|\b(?:not|never)\s+unlocked\b/.test(t);
+    if(unlocked&&!locked&&!restricted)return "unlocked";
+    if(!unlocked&&restricted&&hits.length===1)return hits[0];
+    if(!unlocked&&locked)return "locked_other";
+    return "unknown";
+  }
+  function matchesFilters(line,o){
+    const filters=line.filters||{}, title=String(o.title||""), t=title.toLowerCase(), cat=category(line.query,line.category||"auto");
+    if(filters.carrier&&carrier(title)!==filters.carrier)return false;
+    if(filters.ram&&!specValues(title,"ram").includes(Number(filters.ram)))return false;
+    if(filters.storage){
+      const values=cat==="phones"?[...t.matchAll(/\b(\d+)\s*(gb|tb)\b/g)].map(m=>Number(m[1])*(m[2]==="tb"?1024:1)):specValues(title,"storage");
+      if(!values.includes(Number(filters.storage)))return false;
+    }
+    if(filters.screen&&!specValues(title,"screen").some(v=>Math.abs(v-Number(filters.screen))<0.7))return false;
+    if(filters.color){
+      const wanted=String(filters.color).toLowerCase();
+      const colors={
+        black:/\b(?:black|space black|midnight)\b/,white:/\b(?:white|starlight)\b/,silver:/\bsilver\b/,
+        blue:/\b(?:blue|sky blue|navy)\b/,gray:/\b(?:gr[ae]y|graphite|space gr[ae]y)\b/,
+        natural:/\bnatural titanium\b/,gold:/\b(?:gold|desert titanium)\b/,pink:/\bpink\b/,green:/\bgreen\b/
+      };
+      if(!colors[wanted]||!colors[wanted].test(t))return false;
+    }
+    return true;
+  }
   function classify(line,o,includeOther=false){
     if(!o||!["ebay","bestbuy","authorized","demo"].includes(o.provider)||o.available===false||!validPrice(o.price_cents))return null;
+    if(!matchesFilters(line,o))return null;
     const requested=gtin(line.gtin), reported=gtin(o.gtin), c=condition(o.condition);
     if(requested&&reported&&requested!==reported)return null;
     if(c==="parts")return null;
@@ -114,7 +147,7 @@
     const unknownShipping=picked.filter(c=>!validPrice(c.offer.shipping_cents)).length;
     return {count:picked.length,itemSubtotal,knownShipping,unknownShipping,total:picked.length===count&&count>0&&!unknownShipping?itemSubtotal+knownShipping:null};
   }
-  const api={gtin,condition,compare,options,relevance,selectionTotals,category,accessory};
+  const api={gtin,condition,compare,options,relevance,selectionTotals,category,accessory,carrier,matchesFilters};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.PriceRadarBasket=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
