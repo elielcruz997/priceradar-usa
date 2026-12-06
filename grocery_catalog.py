@@ -6,13 +6,20 @@ from urllib.parse import urlencode, urlsplit
 from providers import ProviderError, request_json, safe_url, text
 from open_prices import canonical
 
-SEARCH = "https://us.openfoodfacts.org/cgi/search.pl"
+SEARCH = "https://world.openfoodfacts.org/cgi/search.pl"
 FIELDS = "code,product_name,brands,quantity,image_front_small_url,countries_tags"
-HEADERS = {"User-Agent":"PriceRadarUSA/0.10 private beta (https://github.com/elielcruz997/priceradar-usa)"}
+HEADERS = {"User-Agent":"PriceRadarUSA/0.10.1 private beta (https://github.com/elielcruz997/priceradar-usa)"}
 _lock = Lock()
 _last = -100.
 _count = 0
 _window = monotonic()
+_blocked_until = -100.
+
+class CatalogLimited(ProviderError):
+    pass
+
+class CatalogUnavailable(ProviderError):
+    pass
 
 def reserve():
     global _last, _count, _window
@@ -20,8 +27,8 @@ def reserve():
         now = monotonic()
         if now - _window >= 86400:
             _window, _count = now, 0
-        if now - _last < 7 or _count >= 80:
-            raise ProviderError("Catalog search rate limit reached.")
+        if now < _blocked_until or now - _last < 7 or _count >= 80:
+            raise CatalogLimited("Catalog search is cooling down. Try later or search recent observations.")
         _last, _count = now, _count+1
 
 def search_url(query):
@@ -55,4 +62,14 @@ def normalize(data):
 def search(query):
     url=search_url(query)
     reserve()
-    return normalize(request_json(url,headers=HEADERS,timeout=25))
+    global _blocked_until
+    try:
+        return normalize(request_json(url,headers=HEADERS,timeout=25))
+    except ProviderError as exc:
+        # Only fixed diagnostic messages from request_json/normalize, never queries,
+        # response bodies, credentials or other third-party data.
+        reason = str(exc)
+        print("Open Food Facts catalog failure: "+reason,flush=True)
+        with _lock:
+            _blocked_until = monotonic()+ (3600 if "denied access" in reason else 60)
+        raise CatalogUnavailable("Catalog unavailable. Try later or search recent observations.") from None
