@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {gtin,compare,options,selectionTotals}=PriceRadarBasket;
+const {gtin,compare,options,selectionTotals,carrier,category}=PriceRadarBasket;
+const carrierNames={unlocked:"Unlocked (listing title)",att:"AT&T restricted (listing title)",verizon:"Verizon restricted (listing title)",tmobile:"T-Mobile restricted (listing title)",locked_other:"Locked — carrier unclear",unknown:"Carrier status not verified"};
 const names={ebay:"eBay marketplace",bestbuy:"Best Buy",authorized:"Authorized feed",demo:"Fictional demo"};
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -47,6 +48,13 @@ function offerCard(c,i){
     }catch{}
   }
   meta.append(el("h4",o.title||"Untitled offer"),el("p",(names[o.provider]||o.provider)+" · "+(o.condition||"Condition not reported"),"fine"),el("strong",money(o.price_cents)),el("p",c.total===null?"Shipping unknown":"Shipping "+money(o.shipping_cents)+" · Estimated total "+money(c.total),"fine"),el("p",c.exact?"Barcode and condition match":c.conditionMatch?"Possible match — check model and variant":"Other or unknown condition — verify before selecting","fine"));
+  if(category(currentLines[i].query,currentLines[i].category)==="phones")meta.append(el("p",carrierNames[carrier(o.title)]+" · Confirm compatibility with seller","fine"));
+  if(o.seller_feedback){
+    const f=o.seller_feedback, parts=[];
+    if(typeof f.percentage==="number"&&Number.isFinite(f.percentage)&&f.percentage>=0&&f.percentage<=100)parts.push(f.percentage+"% positive feedback");
+    if(Number.isSafeInteger(f.score))parts.push("feedback score "+f.score.toLocaleString("en-US"));
+    if(parts.length)meta.append(el("p","eBay seller · "+parts.join(" · "),"fine"));
+  }
   const actions=el("div",undefined,"offer-actions"), link=o.provider==="demo"?null:safeLink(o.url);
   if(link)actions.append(link);
   const select=el("button","Select offer");select.type="button";select.dataset.offerKey=offerKey(c);select.dataset.line=String(i);select.setAttribute("aria-pressed","false");
@@ -61,7 +69,7 @@ function drawDetails(){
   currentLines.forEach((line,i)=>{
     const block=el("div",undefined,"basket-diagnostic");block.append(el("h3",line.query));
     const choices=options(line,$("show-other").checked,$("basket-sort").value);
-    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Accessories and obvious model mismatches are filtered. Try another search or condition."));
+    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Accessories, obvious model mismatches and unreported selected specifications are filtered. Try relaxing a specification or changing condition."));
     for(const [label,subset] of [
       ["Barcode and condition match",choices.filter(c=>c.exact)],
       ["Possible matches — verify model and variant",choices.filter(c=>!c.exact&&c.conditionMatch)],
@@ -85,15 +93,31 @@ $("basket-sort").addEventListener("change",drawDetails);
 function addItem(){
   if($("basket-items").childElementCount>=5)return;
   clearResults();
-  const row=el("div",undefined,"basket-input-row"), label=el("label","Product name, model or barcode");
-  const input=el("input");input.type="text";input.required=true;input.minLength=2;input.maxLength=100;input.placeholder="e.g. MacBook Air M4 or UPC";label.append(input);
-  const catLabel=el("label","Product category"), cat=el("select");
+  const group=el("div",undefined,"basket-product-group"), row=el("div",undefined,"basket-input-row"), label=el("label","Product name, model or barcode");
+  const input=el("input");input.type="text";input.required=true;input.minLength=2;input.maxLength=100;input.placeholder="e.g. MacBook Air M4 or UPC";input.dataset.query="true";label.append(input);
+  const catLabel=el("label","Product category"), cat=el("select");cat.dataset.category="true";
   for(const [value,name] of [["auto","Auto detect"],["phones","Phones"],["laptops","Laptops"],["electronics","Other electronics"],["groceries","Groceries"],["accessories","Accessories"],["all","All products"]]){
     const option=el("option",name);option.value=value;cat.append(option);
   }
   catLabel.append(cat);
-  const remove=el("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{if(running)return;if($("basket-items").childElementCount>1){row.remove();clearResults();sync();}});
-  row.append(label,catLabel,remove);$("basket-items").append(row);sync();
+  const remove=el("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{if(running)return;if($("basket-items").childElementCount>1){PriceRadarScanner.stop();group.remove();clearResults();sync();}});
+  const scan=el("button","Scan UPC","secondary");scan.type="button";scan.addEventListener("click",()=>PriceRadarScanner.start(input));
+  const advanced=el("details",undefined,"basket-specs");advanced.append(el("summary","Optional product specifications"));
+  const grid=el("div",undefined,"basket-spec-grid");
+  const fields=[
+    ["carrier","Phone carrier", [["unlocked","Unlocked"],["att","AT&T only"],["verizon","Verizon only"],["tmobile","T-Mobile only"],["locked_other","Other locked"]]],
+    ["storage","Storage", [["64","64 GB"],["128","128 GB"],["256","256 GB"],["512","512 GB"],["1024","1 TB"],["2048","2 TB"],["4096","4 TB"]]],
+    ["ram","RAM", ["4","8","12","16","18","24","32","36","48","64","96","128"].map(v=>[v,v+" GB"])],
+    ["screen","Screen size", ["6.1","6.7","6.9","13","14","15","16","17"].map(v=>[v,v+" inch"])],
+    ["color","Color", [["black","Black / Midnight"],["white","White / Starlight"],["silver","Silver"],["blue","Blue"],["gray","Gray"],["natural","Natural titanium"],["gold","Gold / Desert titanium"],["pink","Pink"],["green","Green"]]]
+  ];
+  for(const [key,name,values] of fields){
+    const label=el("label",name), select=el("select");select.dataset.spec=key;
+    for(const [value,title] of [["","Any"],...values]){const opt=el("option",title);opt.value=value;select.append(opt);}
+    label.append(select);grid.append(label);
+  }
+  advanced.append(grid,el("p","Only explicit matching listing details pass selected filters. Check actual device specifications and carrier with seller.","fine"));
+  row.append(label,catLabel,scan,remove);group.append(row,advanced);$("basket-items").append(group);sync();
 }
 function sync(){
   $("add-item").disabled=running||$("basket-items").childElementCount>=5;
@@ -120,12 +144,13 @@ function draw(lines,zip,selected,mode){
   $("basket-results").hidden=false;
 }
 $("add-item").addEventListener("click",addItem);
-$("clear-basket").addEventListener("click",()=>{if(running)return;$("basket-form").reset();$("basket-items").replaceChildren();addItem();clearResults();$("basket-status").textContent="";});
+$("clear-basket").addEventListener("click",()=>{if(running)return;PriceRadarScanner.stop();$("basket-form").reset();$("basket-items").replaceChildren();addItem();clearResults();$("basket-status").textContent="";});
 $("basket-form").addEventListener("input",()=>{if(!running)clearResults();});
 $("basket-form").addEventListener("submit",async e=>{
-  e.preventDefault();if(running)return;clearResults();
-  const inputs=[...$("basket-items").querySelectorAll("input")], queries=inputs.map(i=>i.value.trim()), codes=queries.map(gtin);
-  const categories=[...$("basket-items").querySelectorAll("select")].map(s=>s.value);
+  e.preventDefault();if(running)return;PriceRadarScanner.stop();clearResults();
+  const inputs=[...$("basket-items").querySelectorAll("input[data-query]")], queries=inputs.map(i=>i.value.trim()), codes=queries.map(gtin);
+  const categories=[...$("basket-items").querySelectorAll("select[data-category]")].map(s=>s.value);
+  const specs=[...$("basket-items").children].map(g=>Object.fromEntries([...g.querySelectorAll("select[data-spec]")].map(s=>[s.dataset.spec,s.value])));
   const keys=queries.map((q,i)=>codes[i]||q.toLowerCase());
   if(queries.some((q,i)=>q.length<2||q.length>100||(/^\d{8,14}$/.test(q)&&!codes[i]))||new Set(keys).size!==keys.length){$("basket-status").textContent="Enter distinct product names or valid barcodes including their check digits.";return;}
   const zip=$("basket-zip").value, selected=$("basket-condition").value;
@@ -139,7 +164,7 @@ $("basket-form").addEventListener("submit",async e=>{
       $("basket-status").textContent="Checking product "+(i+1)+" of "+codes.length+"…";
       // Pace requests to respect the existing server limiter.
       if(i)await new Promise(r=>setTimeout(r,1100));
-      const line={query:queries[i],gtin:codes[i],category:categories[i],condition:selected,offers:[],sources:[]};
+      const line={query:queries[i],gtin:codes[i],category:categories[i],filters:specs[i],condition:selected,offers:[],sources:[]};
       try{
         const res=await fetch("/api/search?"+new URLSearchParams({q:queries[i],zip,pickup:"0",details:codes[i]?"1":"0"}),{cache:"no-store"});
         if(!res.ok)throw Error(res.status===429?"Search rate limit reached. Retry the basket later.":"Lookup failed.");

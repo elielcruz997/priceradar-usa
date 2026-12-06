@@ -143,6 +143,13 @@ function renderOffers(offers, zip) {
     }
     const meta = el("div");
     meta.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
+    const feedback = offer.seller_feedback;
+    if (feedback && providerKey(offer.provider) === "ebay") {
+      const parts = [];
+      if (typeof feedback.percentage === "number" && Number.isFinite(feedback.percentage) && feedback.percentage >= 0 && feedback.percentage <= 100) parts.push(feedback.percentage + "% positive feedback");
+      if (Number.isSafeInteger(feedback.score)) parts.push("feedback score " + feedback.score.toLocaleString("en-US"));
+      if (parts.length) meta.append(el("span", "eBay seller · " + parts.join(" · "), "fine"));
+    }
     if (offer.observed_at) meta.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
     layout.append(thumb, meta);
     title.append(layout);

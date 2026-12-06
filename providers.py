@@ -92,14 +92,29 @@ def safe_url(url, domains=()):
     return None
 
 
+def seller_feedback(item):
+    seller = item.get("seller")
+    if not isinstance(seller, dict):
+        return None
+    percentage = seller.get("feedbackPercentage")
+    score = seller.get("feedbackScore")
+    # Keep only numeric feedback; no seller identifiers or usernames.
+    value = None
+    if isinstance(percentage, str) and re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4})?", percentage):
+        if 0 <= float(percentage) <= 100:
+            value = float(percentage)
+    score = score if type(score) is int and -100000000 <= score <= 100000000 else None
+    return {"percentage": value, "score": score} if value is not None or score is not None else None
+
+
 def offer(provider, id, title, price, shipping, url, *, condition="", gtin=None, sku=None,
-          trackable=False, available=None, image_url=None):
+          trackable=False, available=None, image_url=None, feedback=None):
     return {
         "provider": provider, "id": id, "title": title, "price_cents": price,
         "shipping_cents": shipping, "url": url, "condition": condition,
         "gtin": gtin if is_gtin(gtin) else None, "sku": sku,
         "observed_at": now(), "trackable": trackable, "available": available,
-        "image_url": image_url,
+        "image_url": image_url, "seller_feedback": feedback,
     }
 
 
@@ -264,6 +279,7 @@ class Ebay:
                                 min(known) if known and not pickup else None, link,
                                 condition=text(item.get("condition"), 50),
                                 gtin=item.get("gtin"),
+                                feedback=seller_feedback(item),
                                 image_url=safe_url(item["image"].get("imageUrl"), ("i.ebayimg.com", "origin-galleryplus.ebayimg.com")) if isinstance(item.get("image"), dict) else None))
         return result
 

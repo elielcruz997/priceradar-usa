@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {gtin,condition,compare,options,relevance,selectionTotals}=require("./basket-core.js");
+const {gtin,condition,compare,options,relevance,selectionTotals,carrier,matchesFilters}=require("./basket-core.js");
 const code="012345600012",other="4006381333931";
 assert.equal(gtin(code),"00012345600012");
 assert.equal(gtin("012345600013"),null);assert.equal(gtin("00000000"),null);
@@ -70,4 +70,23 @@ assert.equal(compare([{gtin:code,category:"phones",condition:"new",offers:[offer
 assert.equal(relevance("iPhone 16 Pro Max","iPhone 16 Pro Max Case"),-1);
 assert.ok(relevance("iPhone 16 Pro Max case","iPhone 16 Pro Max Case")>=0);
 assert.ok(relevance("iPhone 16 Pro Max","iPhone 16 Pro Max with case")>=0);
+assert.equal(carrier("AT&T only Apple iPhone 16 Pro Max 256GB"),"att");
+assert.equal(carrier("iPhone 16 Pro Max 256GB Factory Unlocked"),"unlocked");
+assert.equal(carrier("iPhone 16 Pro Max Verizon"),"unknown");
+assert.equal(carrier("iPhone 16 Pro Max T-Mobile locked"),"tmobile");
+assert.equal(carrier("iPhone 16 Pro Max not unlocked"),"locked_other");
+assert.equal(carrier("iPhone unlocked AT&T only"),"unknown");
+const phoneOptions={query:"iPhone 16 Pro Max",category:"phones",condition:"new",filters:{carrier:"unlocked",storage:"256",color:"natural"},offers:[
+  offer("ebay",null,65000,0,{title:"AT&T only iPhone 16 Pro Max 256GB Natural Titanium"}),
+  offer("ebay",null,80000,0,{title:"iPhone 16 Pro Max 256GB Natural Titanium Unlocked"}),
+  offer("ebay",null,90000,0,{title:"iPhone 16 Pro Max 512GB Natural Titanium Unlocked"}),
+  offer("ebay",null,79000,0,{title:"iPhone 16 Pro Max 256GB Unlocked"}),
+  offer("ebay",null,78000,0,{title:"iPhone 16 Pro Max 256GB Natural Titanium"})
+]};
+assert.equal(options(phoneOptions).length,1);
+assert.equal(options(phoneOptions)[0].offer.price_cents,80000);
+assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{ram:"16",storage:"512",screen:"13"}},{title:'MacBook Air M4 13.6" 16GB RAM 512GB SSD'}),true);
+assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{ram:"16"}},{title:"MacBook Air M4 24GB RAM"}),false);
+assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{storage:"512"}},{title:"MacBook Air M4"}),false);
+assert.equal(matchesFilters({query:"iPhone",category:"phones",filters:{screen:"6.7"}},{title:'iPhone 6.9" 256GB'}),false);
 console.log("Basket tests passed");
