@@ -10,7 +10,7 @@ from test_hosted import HostedTests
 
 class OpenPriceTests(unittest.TestCase):
     def row(self, **kw):
-        base={"id":1,"product_code":"012345600012","product_name":"Test fixture",
+        base={"id":1,"type":"PRODUCT","product_code":"012345600012","product_name":"Test fixture",
               "location_id":55,"location_osm_address_country_code":"us",
               "location_osm_brand":"Sample Store","location_osm_address_city":"New York",
               "location_osm_address_postcode":"10001","price":"2.49","price_per":"UNIT",
@@ -24,7 +24,7 @@ class OpenPriceTests(unittest.TestCase):
               self.row(id=6,product_code="012345600013"),self.row(id=7,product_code="4006381333931"),
               self.row(id=8,duplicate_of=1),self.row(id=9,price="1.999"),self.row(id=10,location_id=None),
               self.row(id=11,price_is_discounted=None),self.row(id=12,price="NaN"),self.row(id=13,product_code="00000000"),
-              self.row(id=14,location_osm_address_country_code="useless"),self.row(id=15,product_code="0012345600012",price="1.99",price_is_discounted=True),self.row()]
+              self.row(id=14,location_osm_address_country_code="useless"),self.row(id=15,product_code="0012345600012",price="1.99",price_is_discounted=True,price_per=None),self.row(id=16,type="CATEGORY",price_per=None),self.row()]
         result=open_prices.normalize({"rows":rows,"partial":False,"num_rows_total":len(rows)},"012345600012",date(2026,12,6))
         self.assertEqual(len(result["rows"]),2)
         self.assertEqual({r["cents"] for r in result["rows"]},{249,199})
@@ -41,6 +41,8 @@ class OpenPriceTests(unittest.TestCase):
         self.assertEqual(query["length"],["100"])
         self.assertIn('"product_code" = \'012345600012\'',query["where"][0])
         self.assertIn('"currency" = \'USD\'',query["where"][0])
+        self.assertIn('"type" = \'PRODUCT\'',query["where"][0])
+        self.assertNotIn('"price_per"',query["where"][0])
         for bad in ("00000000","012345600013","';DROP TABLE",""):
             with self.assertRaises(ValueError):open_prices.canonical(bad)
         self.assertNotIn("product_code",parse_qs(urlsplit(open_prices.lookup_url(None)).query)["where"][0])
