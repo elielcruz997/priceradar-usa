@@ -1,11 +1,86 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {gtin,compare,options}=PriceRadarBasket;
+const {gtin,compare,options,selectionTotals}=PriceRadarBasket;
 const names={ebay:"eBay marketplace",bestbuy:"Best Buy",authorized:"Authorized feed",demo:"Fictional demo"};
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let running=false, generation=0;
-function clearResults(){$("basket-results").hidden=true;$("basket-summary").replaceChildren();$("basket-detail").replaceChildren();}
+let running=false, generation=0, currentLines=[];
+const picked=new Map();
+const offerKey=c=>c.offer.provider+":"+String(c.offer.id||c.offer.url||"");
+function clearResults(){
+  currentLines=[];picked.clear();
+  $("basket-results").hidden=true;
+  for(const id of ["basket-summary","basket-detail","basket-picked","basket-picked-total"])$(id).replaceChildren();
+  $("show-other").checked=false;
+}
+function safeLink(value){
+  try{const u=new URL(value);if(u.protocol==="https:"&&!u.username&&!u.password){const a=el("a","View offer");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";return a;}}catch{}
+  return null;
+}
+function updatePicked(){
+  const target=$("basket-picked"), totals=$("basket-picked-total");target.replaceChildren();totals.replaceChildren();
+  for(const [i,c] of picked){
+    const row=el("div",undefined,"basket-picked-row");
+    row.append(el("strong",currentLines[i].query),el("p",c.offer.title||"Offer","fine"),el("p",(names[c.offer.provider]||c.offer.provider)+" · "+(c.total===null?money(c.offer.price_cents)+" + unknown shipping":money(c.total))));
+    const remove=el("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{picked.delete(i);updatePicked();});row.append(remove);target.append(row);
+  }
+  const t=selectionTotals([...picked.values()],currentLines.length);
+  totals.append(el("p",t.count+" of "+currentLines.length+" products selected"),el("p","Item subtotal: "+money(t.itemSubtotal)),el("p","Known shipping: "+money(t.knownShipping)));
+  totals.append(el("p",t.total===null?(t.unknownShipping?"Full total unavailable — shipping unknown":"Select an offer for every product"):"Estimated delivered total: "+money(t.total),"basket-total"));
+  if(t.unknownShipping)totals.append(el("p",t.unknownShipping+" selected offer(s) have unknown shipping.","fine"));
+  if(!t.count)target.append(el("p","Choose an offer below or beside this panel.","fine"));
+  for(const b of $("basket-detail").querySelectorAll("button[data-offer-key]")){
+    const chosen=picked.get(Number(b.dataset.line));
+    const active=Boolean(chosen&&offerKey(chosen)===b.dataset.offerKey);
+    b.setAttribute("aria-pressed",String(active));b.textContent=active?"Selected":"Select offer";
+    b.disabled=!active&&[...picked].some(([i,c])=>i!==Number(b.dataset.line)&&offerKey(c)===b.dataset.offerKey);
+  }
+}
+function offerCard(c,i){
+  const o=c.offer, card=el("article",undefined,"basket-offer"), thumb=el("div",undefined,"product-thumb"), meta=el("div");
+  thumb.append(el("span","No photo","fine"));
+  if(o.image_url){
+    try{const u=new URL(o.image_url);
+      if(u.protocol==="https:"&&!u.username&&!u.password&&["i.ebayimg.com","origin-galleryplus.ebayimg.com","pisces.bbystatic.com","images.bestbuy.com"].includes(u.hostname)){
+        const img=el("img");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>img.remove(),{once:true});img.src=u.href;thumb.append(img);
+      }
+    }catch{}
+  }
+  meta.append(el("h4",o.title||"Untitled offer"),el("p",(names[o.provider]||o.provider)+" · "+(o.condition||"Condition not reported"),"fine"),el("strong",money(o.price_cents)),el("p",c.total===null?"Shipping unknown":"Shipping "+money(o.shipping_cents)+" · Estimated total "+money(c.total),"fine"),el("p",c.exact?"Barcode and condition match":c.conditionMatch?"Possible match — check model and variant":"Other or unknown condition — verify before selecting","fine"));
+  const actions=el("div",undefined,"offer-actions"), link=o.provider==="demo"?null:safeLink(o.url);
+  if(link)actions.append(link);
+  const select=el("button","Select offer");select.type="button";select.dataset.offerKey=offerKey(c);select.dataset.line=String(i);select.setAttribute("aria-pressed","false");
+  select.addEventListener("click",()=>{
+    if([...picked].some(([j,x])=>j!==i&&offerKey(x)===offerKey(c)))return;
+    if(picked.has(i)&&offerKey(picked.get(i))===offerKey(c))picked.delete(i);else picked.set(i,c);
+    updatePicked();
+  });actions.append(select);meta.append(actions);card.append(thumb,meta);return card;
+}
+function drawDetails(){
+  const details=$("basket-detail");details.replaceChildren();
+  currentLines.forEach((line,i)=>{
+    const block=el("div",undefined,"basket-diagnostic");block.append(el("h3",line.query));
+    const choices=options(line,$("show-other").checked);
+    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Try another search, condition, or show other conditions."));
+    for(const [label,subset] of [
+      ["Barcode and condition match",choices.filter(c=>c.exact)],
+      ["Possible matches — verify model and variant",choices.filter(c=>!c.exact&&c.conditionMatch)],
+      ["Other or unknown conditions",choices.filter(c=>!c.conditionMatch)]
+    ]){
+      if(!subset.length)continue;
+      block.append(el("h4",label));
+      for(const c of subset)block.append(offerCard(c,i));
+    }
+    if(line.error)block.append(el("p",line.error));
+    else for(const s of line.sources)block.append(el("p",(names[s.provider]||s.provider)+": "+String(s.message||s.status||"").slice(0,200),"fine"));
+    details.append(block);
+  });
+  updatePicked();
+}
+$("show-other").addEventListener("change",()=>{
+  if(!$("show-other").checked)for(const [i,c] of picked)if(!c.conditionMatch)picked.delete(i);
+  drawDetails();
+});
 function addItem(){
   if($("basket-items").childElementCount>=5)return;
   clearResults();
@@ -34,27 +109,8 @@ function draw(lines,zip,selected,mode){
       list.append(item);
     });card.append(list);summary.append(card);
   }
-  for(const line of lines){
-    const block=el("div",undefined,"basket-diagnostic");
-    block.append(el("h3",line.query));
-    const choices=options(line);
-    if(!choices.length&&!line.error)block.append(el("p","No eligible offers returned. Try another search or condition."));
-    for(const [label,subset] of [["Barcode and condition match",choices.filter(c=>c.exact)],["Possible matches — verify model, variant and condition",choices.filter(c=>!c.exact)]]){
-      if(!subset.length)continue;
-      block.append(el("h4",label));
-      const list=el("ul");
-      for(const c of subset){
-        const o=c.offer, item=el("li");
-        item.append(el("strong",o.title||"Untitled offer"),el("p",(names[o.provider]||o.provider)+" · "+(o.condition||"Condition not reported")+" · Item "+money(o.price_cents)+" · "+(c.total===null?"Shipping unknown":"Shipping "+money(o.shipping_cents)+" · Estimated total "+money(c.total)),"fine"));
-        if(o.url&&o.provider!=="demo")try{const u=new URL(o.url);if(u.protocol==="https:"&&!u.username&&!u.password){const a=el("a","View offer");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}}catch{}
-        list.append(item);
-      }
-      block.append(list);
-    }
-    if(line.error)block.append(el("p",line.error));
-    else for(const s of line.sources)block.append(el("p",(names[s.provider]||s.provider)+": "+String(s.message||s.status||"").slice(0,200),"fine"));
-    details.append(block);
-  }
+  currentLines=lines;
+  drawDetails();
   $("basket-results").hidden=false;
 }
 $("add-item").addEventListener("click",addItem);
