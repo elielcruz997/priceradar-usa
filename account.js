@@ -42,7 +42,11 @@ function render() {
       catch(e){status("watch-status",e.message);}finally{busy=false;remove.disabled=false;}
     });
     const search=document.createElement("a"); search.href="/?q="+encodeURIComponent(item.gtin);search.textContent="Look up current prices";
-    const actions=document.createElement("div");actions.className="dashboard-actions";actions.append(search,remove);
+    const actions=document.createElement("div");actions.className="dashboard-actions";actions.append(search);
+    if(item.condition==="new"){
+      const historyLink=document.createElement("a");historyLink.href="/history.html#"+new URLSearchParams({gtin:item.gtin,target:(item.target_cents/100).toFixed(2)});historyLink.textContent="Check grocery price history";actions.append(historyLink);
+    }
+    actions.append(remove);
     row.append(title,desc,actions); return row;
   });
   $("watch-list").replaceChildren(...nodes);
