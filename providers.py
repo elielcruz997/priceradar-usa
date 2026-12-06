@@ -164,6 +164,53 @@ class Ebay:
         self.token = ""
         self.expires = 0
         self.lock = Lock()
+        self.detail_lock = Lock()
+        self.detail_window = monotonic()
+        self.detail_count = 0
+
+    def enrich_basket(self, offers, query, zip_code):
+        # Only enrich missing GTINs for existing barcode-search results. No
+        # persistence, no background fetches, no client-supplied listing IDs.
+        if not is_gtin(query) or not zip_code:
+            return 0
+        attempts = 0
+        for row in offers:
+            if attempts >= 2:
+                break
+            if row.get("provider") != "ebay" or row.get("gtin"):
+                continue
+            identity = row.get("id")
+            if not isinstance(identity, str) or not re.fullmatch(r"v1\|[0-9]{1,20}\|[0-9]{1,20}", identity):
+                continue
+            with self.detail_lock:
+                if monotonic() - self.detail_window >= 86400:
+                    self.detail_window = monotonic()
+                    self.detail_count = 0
+                if self.detail_count >= 300:
+                    break
+                self.detail_count += 1
+            attempts += 1
+            try:
+                headers = {"Authorization": "Bearer " + self.access_token(),
+                           "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+                           "X-EBAY-C-ENDUSERCTX": "contextualLocation=" + quote(f"country=US,zip={zip_code}", safe="")}
+                detail = request_json("https://api.ebay.com/buy/browse/v1/item/" + quote(identity, safe=""), headers=headers)
+                if detail.get("itemId") != identity:
+                    continue
+                code = detail.get("gtin")
+                if is_gtin(code) and code.strip("0"):
+                    row["gtin"] = code
+                # Do not combine newer shipping data with a different price.
+                if usd(detail.get("price")) == row.get("price_cents") and row.get("shipping_cents") is None:
+                    shipping = detail.get("shippingOptions", [])
+                    costs = [usd(opt.get("shippingCost")) for opt in shipping if isinstance(opt, dict)] if isinstance(shipping, list) else []
+                    known = [cost for cost in costs if cost is not None]
+                    if known:
+                        row["shipping_cents"] = min(known)
+            except ProviderError:
+                # The original candidate remains available for manual review.
+                break
+        return attempts
 
     def access_token(self):
         with self.lock:
