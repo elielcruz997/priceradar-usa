@@ -60,8 +60,8 @@ function drawDetails(){
   const details=$("basket-detail");details.replaceChildren();
   currentLines.forEach((line,i)=>{
     const block=el("div",undefined,"basket-diagnostic");block.append(el("h3",line.query));
-    const choices=options(line,$("show-other").checked);
-    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Try another search, condition, or show other conditions."));
+    const choices=options(line,$("show-other").checked,$("basket-sort").value);
+    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Accessories and obvious model mismatches are filtered. Try another search or condition."));
     for(const [label,subset] of [
       ["Barcode and condition match",choices.filter(c=>c.exact)],
       ["Possible matches — verify model and variant",choices.filter(c=>!c.exact&&c.conditionMatch)],
@@ -81,13 +81,19 @@ $("show-other").addEventListener("change",()=>{
   if(!$("show-other").checked)for(const [i,c] of picked)if(!c.conditionMatch)picked.delete(i);
   drawDetails();
 });
+$("basket-sort").addEventListener("change",drawDetails);
 function addItem(){
   if($("basket-items").childElementCount>=5)return;
   clearResults();
   const row=el("div",undefined,"basket-input-row"), label=el("label","Product name, model or barcode");
   const input=el("input");input.type="text";input.required=true;input.minLength=2;input.maxLength=100;input.placeholder="e.g. MacBook Air M4 or UPC";label.append(input);
+  const catLabel=el("label","Product category"), cat=el("select");
+  for(const [value,name] of [["auto","Auto detect"],["phones","Phones"],["laptops","Laptops"],["electronics","Other electronics"],["groceries","Groceries"],["accessories","Accessories"],["all","All products"]]){
+    const option=el("option",name);option.value=value;cat.append(option);
+  }
+  catLabel.append(cat);
   const remove=el("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{if(running)return;if($("basket-items").childElementCount>1){row.remove();clearResults();sync();}});
-  row.append(label,remove);$("basket-items").append(row);sync();
+  row.append(label,catLabel,remove);$("basket-items").append(row);sync();
 }
 function sync(){
   $("add-item").disabled=running||$("basket-items").childElementCount>=5;
@@ -119,6 +125,7 @@ $("basket-form").addEventListener("input",()=>{if(!running)clearResults();});
 $("basket-form").addEventListener("submit",async e=>{
   e.preventDefault();if(running)return;clearResults();
   const inputs=[...$("basket-items").querySelectorAll("input")], queries=inputs.map(i=>i.value.trim()), codes=queries.map(gtin);
+  const categories=[...$("basket-items").querySelectorAll("select")].map(s=>s.value);
   const keys=queries.map((q,i)=>codes[i]||q.toLowerCase());
   if(queries.some((q,i)=>q.length<2||q.length>100||(/^\d{8,14}$/.test(q)&&!codes[i]))||new Set(keys).size!==keys.length){$("basket-status").textContent="Enter distinct product names or valid barcodes including their check digits.";return;}
   const zip=$("basket-zip").value, selected=$("basket-condition").value;
@@ -132,7 +139,7 @@ $("basket-form").addEventListener("submit",async e=>{
       $("basket-status").textContent="Checking product "+(i+1)+" of "+codes.length+"…";
       // Pace requests to respect the existing server limiter.
       if(i)await new Promise(r=>setTimeout(r,1100));
-      const line={query:queries[i],gtin:codes[i],condition:selected,offers:[],sources:[]};
+      const line={query:queries[i],gtin:codes[i],category:categories[i],condition:selected,offers:[],sources:[]};
       try{
         const res=await fetch("/api/search?"+new URLSearchParams({q:queries[i],zip,pickup:"0",details:codes[i]?"1":"0"}),{cache:"no-store"});
         if(!res.ok)throw Error(res.status===429?"Search rate limit reached. Retry the basket later.":"Lookup failed.");
