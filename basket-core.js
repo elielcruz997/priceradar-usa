@@ -45,6 +45,9 @@
     if(["phones","laptops","electronics"].includes(cat)&&accessory(title))return -1;
     const expected=phoneModel(query), actualPhone=phoneModel(title);
     if(expected&&actualPhone&&expected.generation===actualPhone.generation&&expected.variant&&actualPhone.variant!==expected.variant)return -1;
+    if(cat==="phones"&&expected&&!actualPhone)return -1;
+    if(cat==="laptops"&&q.includes("macbook")&&!t.has("macbook"))return -1;
+    if(q.includes("macbook")&&q.includes("air")&&t.has("pro")&&!t.has("air"))return -1;
     for(const unit of ["ram","storage","screen"]){
       const wanted=specValues(query,unit), actual=specValues(title,unit);
       if(wanted.length&&actual.length&&!wanted.some(x=>actual.some(y=>unit==="screen"?Math.abs(x-y)<0.7:x===y)))return -1;
@@ -87,8 +90,9 @@
     for(const line of lines){
       const candidates=new Map();
       for(const o of (Array.isArray(line.offers)?line.offers:[])){
-        if(!o||!["ebay","bestbuy","authorized","demo"].includes(o.provider)||!gtin(line.gtin)||gtin(o.gtin)!==gtin(line.gtin)||condition(o.condition)!==line.condition||o.available===false||!validPrice(o.price_cents)||!validPrice(o.shipping_cents))continue;
-        const total=o.price_cents+o.shipping_cents;
+        const match=classify(line,o);
+        if(!match||!match.exact||match.total===null)continue;
+        const total=match.total;
         const prior=candidates.get(o.provider);
         if(!prior||total<prior.total)candidates.set(o.provider,{offer:o,total});
         providers.add(o.provider);
