@@ -13,6 +13,19 @@
     return null;
   }
   const validPrice=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
+  function classify(line,o){
+    if(!o||!["ebay","bestbuy","authorized","demo"].includes(o.provider)||o.available===false||!validPrice(o.price_cents))return null;
+    const requested=gtin(line.gtin), reported=gtin(o.gtin), c=condition(o.condition);
+    if(requested&&reported&&requested!==reported)return null;
+    if(c&&c!==line.condition)return null;
+    const exact=Boolean(requested&&reported===requested&&c===line.condition);
+    const total=validPrice(o.shipping_cents)?o.price_cents+o.shipping_cents:null;
+    return {offer:o,exact,total};
+  }
+  function options(line){
+    return (Array.isArray(line.offers)?line.offers:[]).map(o=>classify(line,o)).filter(Boolean)
+      .sort((a,b)=>Number(b.exact)-Number(a.exact)||(a.total??Infinity)-(b.total??Infinity)||a.offer.price_cents-b.offer.price_cents);
+  }
   function compare(lines){
     const providers=new Set(), each=[];
     for(const line of lines){
@@ -33,7 +46,7 @@
     }).sort((a,b)=>(a.total??Infinity)-(b.total??Infinity)||b.covered-a.covered||a.provider.localeCompare(b.provider));
     return {rows,each};
   }
-  const api={gtin,condition,compare};
+  const api={gtin,condition,compare,options};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.PriceRadarBasket=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
