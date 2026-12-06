@@ -18,12 +18,23 @@ app = App(configured(ROOT, demo=DEMO), None, 300)
 ASSETS = {
     "/": ("hosted.html", "text/html; charset=utf-8"),
     "/hosted.html": ("hosted.html", "text/html; charset=utf-8"),
+    "/account.html": ("account.html", "text/html; charset=utf-8"),
+    "/account.js": ("account.js", "text/javascript; charset=utf-8"),
     "/hosted.js": ("hosted.js", "text/javascript; charset=utf-8"),
     "/live.css": ("live.css", "text/css; charset=utf-8"),
     "/hosted.css": ("hosted.css", "text/css; charset=utf-8"),
 }
 
+def account_config():
+    url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+    if not re.fullmatch(r"https://[a-z0-9]{20}\.supabase\.co", url) or not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{20,200}", key):
+        return {"enabled": False}
+    return {"enabled": True, "url": url, "key": key}
+
 def application(environ, start_response):
+    config = account_config()
+    account_origin = " " + config["url"] if config["enabled"] else ""
     def respond(status, body, mime="application/json; charset=utf-8", extra=()):
         if isinstance(body, dict):
             body = json.dumps(body, allow_nan=False).encode()
@@ -31,7 +42,7 @@ def application(environ, start_response):
             ("Content-Type", mime), ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
             ("Referrer-Policy", "no-referrer"), ("X-Robots-Tag", "noindex, nofollow"),
-            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"),
+            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'" + account_origin),
             *extra,
         ]
         start_response(status, headers)
@@ -59,6 +70,8 @@ def application(environ, start_response):
     if path in ASSETS:
         filename, mime = ASSETS[path]
         return respond("200 OK", (ROOT / filename).read_bytes(), mime)
+    if path == "/api/account-config":
+        return respond("200 OK", config)
     if path == "/api/status":
         return respond("200 OK", {"demo": DEMO, "sources": sorted(app.providers)})
     if path not in ("/api/search", "/api/stores"):
