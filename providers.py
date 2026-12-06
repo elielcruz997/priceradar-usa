@@ -229,7 +229,7 @@ class Ebay:
             return self.token
 
     def search(self, query, zip_code, pickup):
-        params = {"gtin" if is_gtin(query) else "q": query, "limit": 16}
+        params = {"gtin" if is_gtin(query) else "q": query, "limit": 40}
         filters = ["buyingOptions:{FIXED_PRICE}", "itemLocationCountry:US"]
         headers = {"Authorization": "Bearer " + self.access_token(),
                    "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"}
