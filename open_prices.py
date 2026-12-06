@@ -88,5 +88,5 @@ def normalize(data, code=None, today=None):
 def lookup(code=None):
     url = lookup_url(code)
     reserve()
-    data = request_json(url,headers={"User-Agent":"PriceRadarUSA/0.9 private beta (https://github.com/elielcruz997/priceradar-usa)"})
+    data = request_json(url,timeout=25,headers={"User-Agent":"PriceRadarUSA/0.9 private beta (https://github.com/elielcruz997/priceradar-usa)"})
     return normalize(data,code)
