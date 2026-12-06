@@ -1,4 +1,5 @@
 """Read-only local USDA CC0 product index, independent of price history."""
+from contextlib import closing
 import re
 import sqlite3
 from pathlib import Path
@@ -34,7 +35,7 @@ def connect(path):
 def search(query,path=None):
     expression=terms(query)
     try:
-        with connect(path if path is not None else INDEX) as db:
+        with closing(connect(path if path is not None else INDEX)) as db:
             meta=dict(db.execute("SELECT key,value FROM metadata"))
             if meta.get("license")!=LICENSE or not meta.get("release") or not meta.get("source"):
                 raise CatalogUnavailable("Catalog metadata unavailable.")
