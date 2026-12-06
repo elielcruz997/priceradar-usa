@@ -19,6 +19,7 @@ ASSETS = {
     "/": ("hosted.html", "text/html; charset=utf-8"),
     "/hosted.html": ("hosted.html", "text/html; charset=utf-8"),
     "/basket.html": ("basket.html", "text/html; charset=utf-8"),
+    "/barcode-scan.js": ("barcode-scan.js", "text/javascript; charset=utf-8"),
     "/basket.js": ("basket.js", "text/javascript; charset=utf-8"),
     "/basket-core.js": ("basket-core.js", "text/javascript; charset=utf-8"),
     "/account.html": ("account.html", "text/html; charset=utf-8"),
@@ -44,7 +45,7 @@ def application(environ, start_response):
         headers = [
             ("Content-Type", mime), ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-            ("Referrer-Policy", "no-referrer"), ("X-Robots-Tag", "noindex, nofollow"),
+            ("Referrer-Policy", "no-referrer"), ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()"), ("X-Robots-Tag", "noindex, nofollow"),
             ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'" + account_origin),
             *extra,
         ]
