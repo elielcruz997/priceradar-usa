@@ -4,10 +4,11 @@ const {gtin,compare}=PriceRadarBasket;
 const names={ebay:"eBay marketplace",bestbuy:"Best Buy",authorized:"Authorized feed",demo:"Fictional demo"};
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let running=false;
+let running=false, generation=0;
 function clearResults(){$("basket-results").hidden=true;$("basket-summary").replaceChildren();$("basket-detail").replaceChildren();}
 function addItem(){
   if($("basket-items").childElementCount>=5)return;
+  clearResults();
   const row=el("div",undefined,"basket-input-row"), label=el("label","Product barcode");
   const input=el("input");input.type="text";input.inputMode="numeric";input.required=true;input.maxLength=14;input.placeholder="UPC / GTIN";label.append(input);
   const remove=el("button","Remove","secondary");remove.type="button";remove.addEventListener("click",()=>{if(running)return;if($("basket-items").childElementCount>1){row.remove();clearResults();sync();}});
@@ -50,12 +51,13 @@ $("basket-form").addEventListener("submit",async e=>{
   const inputs=[...$("basket-items").querySelectorAll("input")], codes=inputs.map(i=>gtin(i.value));
   if(codes.some(c=>!c)||new Set(codes).size!==codes.length){$("basket-status").textContent="Enter distinct valid GTINs including their check digits.";return;}
   const zip=$("basket-zip").value, selected=$("basket-condition").value;
-  running=true;sync();const lines=[];
+  running=true;sync();const lines=[], stamp=++generation;
   try{
     const configResponse=await fetch("/api/status",{cache:"no-store"});
     if(!configResponse.ok)throw Error("Could not check connected sources.");
     const config=await configResponse.json();
     for(let i=0;i<codes.length;i++){
+      if(stamp!==generation)return;
       $("basket-status").textContent="Checking product "+(i+1)+" of "+codes.length+"…";
       // Pace requests to respect the existing server limiter.
       if(i)await new Promise(r=>setTimeout(r,1100));
@@ -69,9 +71,10 @@ $("basket-form").addEventListener("submit",async e=>{
       }catch(error){line.error=error.message;}
       lines.push(line);
     }
+    if(stamp!==generation)return;
     draw(lines,zip,selected,config.demo);$("basket-status").textContent="Comparison complete. Recheck prices before checkout.";
   }catch(error){$("basket-status").textContent=error.message;}
   finally{running=false;sync();}
 });
-window.addEventListener("pagehide",()=>{clearResults();});
+window.addEventListener("pagehide",()=>{generation++;clearResults();});
 addItem();
