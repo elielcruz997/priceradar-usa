@@ -1,0 +1,6 @@
+[
+  {"id":"sony-test","title":"Sample Sony WH-1000XM5 headphones","price_cents":27900,"shipping_cents":0,"condition":"New (fictional)"},
+  {"id":"switch-test","title":"Sample Nintendo Switch OLED (white)","price_cents":30900,"shipping_cents":0,"condition":"New (fictional)"},
+  {"id":"keurig-test","title":"Sample Keurig K-Mini","price_cents":5900,"shipping_cents":0,"condition":"New (fictional)"},
+  {"id":"airpods-test","title":"Sample Apple AirPods Pro 2","price_cents":17900,"shipping_cents":0,"condition":"New (fictional)"}
+]
