@@ -61,3 +61,16 @@ class OpenPriceTests(unittest.TestCase):
             lookup.assert_called_once_with("012345600012")
         with patch("hosted.open_prices.lookup",side_effect=ProviderError("unavailable")):
             self.assertEqual(client.call("/api/open-history","sample=1")[0][0],"502 Bad Gateway")
+
+    def test_exact_api_normalization(self):
+        row=self.row()["row"]
+        row["location"]={"id":55,"type":"OSM","osm_address_country_code":"us","osm_brand":"Example"}
+        row["product"]={"product_name":"Test fixture"}
+        result=open_prices.normalize_api({"items":[row,{**row,"id":2,"location":{**row["location"],"osm_address_country_code":"ca"}}],"total":2},"012345600012")
+        self.assertEqual(len(result["rows"]),1)
+        self.assertEqual(result["rows"][0]["cents"],249)
+        self.assertNotIn("owner",json.dumps(result))
+        query=parse_qs(urlsplit(open_prices.exact_url("012345600012")).query)
+        self.assertIn("012345600012",query["product_code__in"][0].split(","))
+        self.assertEqual(query["currency"],["USD"])
+        self.assertEqual(query["size"],["50"])
