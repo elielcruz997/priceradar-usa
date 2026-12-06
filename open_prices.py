@@ -85,8 +85,36 @@ def normalize(data, code=None, today=None):
             "partial":data.get("partial") is not False or len(data["rows"])>=100 or type(total) is not int or total>len(data["rows"]),
             "upstream_count":total if type(total) is int and total>=0 else None}
 
+API = "https://prices.openfoodfacts.org/api/v1/prices"
+HEADERS = {"User-Agent":"PriceRadarUSA/0.9 private beta (https://github.com/elielcruz997/priceradar-usa)"}
+
+def exact_url(code, endpoint=API):
+    gtin = canonical(code)
+    forms = [gtin[-n:] for n in (8,12,13,14) if not gtin[:-n].strip("0")]
+    return endpoint + "?" + urlencode({"product_code__in":",".join(forms),"currency":"USD",
+        "type":"PRODUCT","duplicate_of__isnull":"true","order_by":"-date","size":50,"page":1})
+
+def normalize_api(data, code):
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise ProviderError("Open Prices returned an unexpected API response.")
+    rows = []
+    for item in data["items"][:50]:
+        if not isinstance(item, dict):
+            continue
+        location = item.get("location")
+        product = item.get("product")
+        if not isinstance(location, dict) or location.get("id") != item.get("location_id") or location.get("type") != "OSM":
+            continue
+        row = {key:item[key] for key in ("id","type","product_code","product_name","location_id","price","currency","date","price_per","price_is_discounted","duplicate_of") if key in item}
+        row.update({"location_osm_"+key:location.get("osm_"+key) for key in ("name","brand","address_city","address_postcode","address_country_code")})
+        if isinstance(product,dict):
+            row["product_product_name"] = product.get("product_name")
+        rows.append({"row":row})
+    total = data.get("total")
+    return normalize({"rows":rows,"num_rows_total":total,"partial":type(total) is not int or total>len(data["items"])},code)
+
 def lookup(code=None):
-    url = lookup_url(code)
+    url = exact_url(code) if code else lookup_url(None)
     reserve()
-    data = request_json(url,timeout=25,headers={"User-Agent":"PriceRadarUSA/0.9 private beta (https://github.com/elielcruz997/priceradar-usa)"})
-    return normalize(data,code)
+    data = request_json(url,timeout=25,headers=HEADERS)
+    return normalize_api(data,code) if code else normalize(data)
