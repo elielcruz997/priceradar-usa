@@ -48,4 +48,23 @@ assert.equal(selectionTotals([chosen,unknown],2).total,null);
 assert.equal(selectionTotals([chosen,unknown],2).unknownShipping,1);
 assert.equal(selectionTotals([chosen],1).total,300);
 assert.equal(selectionTotals([],0).total,null);
+const phones={query:"iPhone 16 Pro Max 256GB",condition:"new",offers:[
+  offer("ebay",null,3499,630,{title:"Back Glass for Apple iPhone 16 Pro / 16 Pro Max with Magnets / NFC / Flex Flash"}),
+  offer("ebay",null,70000,0,{title:"Apple iPhone 16 Pro Max 256GB Unlocked"}),
+  offer("ebay",null,60000,0,{title:"Apple iPhone 16 Pro 256GB"}),
+  offer("ebay",null,65000,0,{title:"Apple iPhone 16 Pro Max 512GB"}),
+  offer("ebay",null,50000,0,{title:"Apple iPhone 15 Pro Max 256GB"}),
+  offer("ebay",null,71000,null,{title:"Apple iPhone 16 Pro Max 256GB"}),
+  offer("ebay",null,69000,4000,{title:"Apple iPhone 16 Pro Max 256GB"})
+]};
+assert.equal(options(phones).length,3);
+assert.equal(options(phones,false,"price")[0].offer.price_cents,69000);
+assert.equal(options(phones,false,"total")[0].offer.price_cents,70000);
+assert.equal(options(phones,false,"total")[2].total,null);
+assert.equal(relevance("MacBook Air M4 16GB RAM 512GB SSD",'MacBook Air M4 16GB RAM 256GB SSD'),-1);
+assert.equal(relevance("MacBook Air M4 16GB RAM",'MacBook Air M4 24GB RAM'),-1);
+assert.equal(relevance("MacBook Air M4 13-inch",'MacBook Air M4 15-inch'),-1);
+assert.equal(relevance("MacBook Air M4",'MacBook Pro M4'),-1);
+assert.equal(options({query:"iPhone 16 Pro Max case",category:"accessories",condition:"new",offers:[offer("ebay",null,100,0,{title:"Case for iPhone 16 Pro Max"})]}).length,1);
+assert.equal(compare([{gtin:code,category:"phones",condition:"new",offers:[offer("ebay",code,100,0,{title:"Replacement screen for iPhone"})]}]).rows.length,0);
 console.log("Basket tests passed");
