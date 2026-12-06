@@ -12,3 +12,12 @@
 :root[data-theme="dark"] .site-header button { color: white; background: #24423e; }
 :root[data-theme="dark"] th, :root[data-theme="dark"] td, :root[data-theme="dark"] .store-panel, :root[data-theme="dark"] .source-list li { background: var(--surface); color: var(--ink); }
 @media(max-width:600px){ .site-header { position: static; } .zip-label { width:100%; } .search-fields button { width:100%; } .filters label { width:100%; } }
+
+.summary-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 6px}
+.summary-metrics>div {border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg);display:grid;gap:4px}
+.summary-metrics span {font-size:13px;color:var(--muted)}
+.summary-metrics strong {font-size:clamp(18px,3vw,26px);font-variant-numeric:tabular-nums}
+.product-cell {display:flex;align-items:flex-start;gap:12px;min-width:220px}
+.product-thumb {flex:0 0 76px;height:76px;background:white;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;overflow:hidden;color:#526662;position:relative}
+.product-thumb img {width:100%;height:100%;object-fit:contain;position:absolute;inset:0;background:white}
+@media(max-width:600px){.summary-metrics{grid-template-columns:1fr}.product-thumb{flex-basis:56px;height:56px}}

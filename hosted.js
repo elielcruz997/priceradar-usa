@@ -116,8 +116,25 @@ function renderOffers(offers, zip) {
     const title = el("td");
     const availability = offer.available === true ? "Reported online stock" : offer.available === false ? "Not reported available online" : "";
     const details = [providerName(offer.provider), offer.condition, availability, offer.gtin ? "GTIN " + offer.gtin : "", offer.sku ? "SKU " + offer.sku : ""].filter(Boolean);
-    title.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
-    if (offer.observed_at) title.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    const layout = el("div", undefined, "product-cell");
+    const thumb = el("div", undefined, "product-thumb");
+    thumb.append(el("span", "No photo", "fine"));
+    if (offer.image_url) {
+      const img = el("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("load", () => thumb.replaceChildren(img), {once:true});
+      img.src = offer.image_url;
+      // Attach immediately so lazy loading can begin; keep placeholder on failure.
+      thumb.append(img);
+      img.addEventListener("error", () => img.remove(), {once:true});
+    }
+    const meta = el("div");
+    meta.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
+    if (offer.observed_at) meta.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    layout.append(thumb, meta);
+    title.append(layout);
     const actions = el("td"), group = el("div", undefined, "offer-actions");
     const link = httpsLink(offer.url, "Open source");
     if (link) {
@@ -133,6 +150,11 @@ function renderOffers(offers, zip) {
     row.append(title, el("td", money(offer.price_cents)), el("td", money(offer.shipping_cents)), el("td", money(sum(offer))), actions);
     return row;
   });
+  const lowest = values => values.length ? money(Math.min(...values)) : "—";
+  $("metric-count").textContent = String(order.length);
+  $("metric-item").textContent = lowest(order.map(o => o.price_cents).filter(safePrice));
+  $("metric-total").textContent = lowest(order.map(sum).filter(safePrice));
+  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
 }

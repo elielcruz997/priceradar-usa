@@ -93,12 +93,13 @@ def safe_url(url, domains=()):
 
 
 def offer(provider, id, title, price, shipping, url, *, condition="", gtin=None, sku=None,
-          trackable=False, available=None):
+          trackable=False, available=None, image_url=None):
     return {
         "provider": provider, "id": id, "title": title, "price_cents": price,
         "shipping_cents": shipping, "url": url, "condition": condition,
         "gtin": gtin if is_gtin(gtin) else None, "sku": sku,
         "observed_at": now(), "trackable": trackable, "available": available,
+        "image_url": image_url,
     }
 
 
@@ -122,7 +123,7 @@ class BestBuy:
             criterion = "&".join("search=" + quote(word, safe="") for word in words)
         url = "https://api.bestbuy.com/v1/products(" + criterion + ")?" + urlencode({
             "apiKey": self.key, "format": "json", "pageSize": 12,
-            "show": "sku,name,salePrice,url,upc,onlineAvailability",
+            "show": "sku,name,salePrice,url,upc,onlineAvailability,image",
         })
         result = []
         items = request_json(url).get("products", [])
@@ -136,7 +137,8 @@ class BestBuy:
             if not re.fullmatch(r"[0-9]{1,14}", sku) or not title or not link or not cost:
                 continue
             result.append(offer(self.name, sku, title, cost, None, link, gtin=item.get("upc"),
-                                sku=sku, available=item.get("onlineAvailability") is True))
+                                sku=sku, available=item.get("onlineAvailability") is True,
+                                image_url=safe_url(item.get("image"), ("pisces.bbystatic.com", "images.bestbuy.com"))))
         return result
 
     def stores(self, sku, zip_code):
@@ -213,7 +215,9 @@ class Ebay:
             known = [s for s in ship if s is not None]
             result.append(offer(self.name, id, title, cost,
                                 min(known) if known and not pickup else None, link,
-                                condition=text(item.get("condition"), 50)))
+                                condition=text(item.get("condition"), 50),
+                                gtin=item.get("gtin"),
+                                image_url=safe_url(item["image"].get("imageUrl"), ("i.ebayimg.com", "origin-galleryplus.ebayimg.com")) if isinstance(item.get("image"), dict) else None))
         return result
 
 
