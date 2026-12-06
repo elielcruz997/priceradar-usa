@@ -67,4 +67,7 @@ assert.equal(relevance("MacBook Air M4 13-inch",'MacBook Air M4 15-inch'),-1);
 assert.equal(relevance("MacBook Air M4",'MacBook Pro M4'),-1);
 assert.equal(options({query:"iPhone 16 Pro Max case",category:"accessories",condition:"new",offers:[offer("ebay",null,100,0,{title:"Case for iPhone 16 Pro Max"})]}).length,1);
 assert.equal(compare([{gtin:code,category:"phones",condition:"new",offers:[offer("ebay",code,100,0,{title:"Replacement screen for iPhone"})]}]).rows.length,0);
+assert.equal(relevance("iPhone 16 Pro Max","iPhone 16 Pro Max Case"),-1);
+assert.ok(relevance("iPhone 16 Pro Max case","iPhone 16 Pro Max Case")>=0);
+assert.ok(relevance("iPhone 16 Pro Max","iPhone 16 Pro Max with case")>=0);
 console.log("Basket tests passed");
