@@ -98,6 +98,9 @@ def application(environ, start_response):
             raise ValueError("Enter a five-digit US ZIP code.")
         if path == "/api/search":
             query, pickup = param("q"), param("pickup")
+            details = param("details")
+            if details not in ("", "0", "1") or details == "1" and (pickup == "1" or not zip_code):
+                raise ValueError("Detail lookup requires a delivery ZIP code.")
             if not 2 <= len(query) <= 100 or any(ord(c) < 32 for c in query):
                 raise ValueError("Enter a product name, model or barcode (2–100 characters).")
             if pickup not in ("", "0", "1") or pickup == "1" and not zip_code:
@@ -105,6 +108,8 @@ def application(environ, start_response):
             if not app.can_fetch("search"):
                 return respond("429 Too Many Requests", {"error": "Please wait a second before searching again."})
             result = app.search(query, zip_code, pickup == "1")
+            if details == "1" and "ebay" in app.providers:
+                app.providers["ebay"].enrich_basket(result["offers"], query, zip_code)
             # This preview never persists retailer observations.
             for item in result["offers"]:
                 item["trackable"] = False
