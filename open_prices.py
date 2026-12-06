@@ -59,7 +59,7 @@ def normalize(data, code=None, today=None):
             day = date.fromisoformat(row.get("date"))
         except (ValueError, TypeError):
             continue
-        country = text(row.get("location_osm_address_country_code"), 2).lower()
+        country = text(row.get("location_osm_address_country_code"), 20).lower()
         price = cents(row.get("price"))
         location = row.get("location_id")
         identity = row.get("id")
