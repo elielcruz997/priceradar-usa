@@ -107,7 +107,18 @@ function renderOffers(offers, zip) {
   const exact = $("match").value === "gtin";
   const gtin = (s) => /^\d{8,14}$/.test(String(s || "")) ? String(s).replace(/^0+/, "") : null;
   const wanted = gtin(lastQuery);
-  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted));
+  const condition = $("condition-filter").value;
+  const maxInput = $("max-price").value;
+  const max = maxInput === "" ? Infinity : Math.round(Number(maxInput)*100);
+  const known = $("known-total").checked;
+  const groupCondition = (value) => {
+    const c = String(value || "").trim().toLowerCase();
+    if (/refurbished|remanufactured/.test(c)) return "refurbished";
+    if (["used","pre-owned","preowned","like new","very good","good","acceptable"].some(v => c === v || c.startsWith(v+" "))) return "used";
+    if (c === "new" || c === "brand new") return "new";
+    return "other";
+  };
+  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted) && (!condition || groupCondition(o.condition) === condition) && (max === Infinity || safePrice(o.price_cents) && o.price_cents <= max) && (!known || sum(o) !== null));
   const order = [...filtered].sort((a, b) => liveFirst(a) - liveFirst(b)
     || ($("sort").value === "item" ? (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity) : (sum(a) ?? Infinity) - (sum(b) ?? Infinity))
     || (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity));
@@ -205,7 +216,7 @@ $("search-form").addEventListener("submit", async (event) => {
 });
 
 
-for (const id of ["retailer", "match", "sort"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
+for (const id of ["retailer", "match", "sort", "condition-filter", "max-price", "known-total"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   $("theme").textContent = dark ? "Light mode" : "Dark mode";

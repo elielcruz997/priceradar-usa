@@ -16,6 +16,7 @@
     <nav aria-label="Main navigation">
       <a href="https://elielcruz997.github.io/priceradar-usa/">Sample charts</a>
       <a href="/" aria-current="page">Live search</a>
+      <a href="/account.html">My account</a>
       <button type="button" class="secondary" id="theme">Dark mode</button>
     </nav>
   </header>
@@ -46,7 +47,7 @@
         <span class="tag">Before sales tax</span>
       </div>
       <p class="muted">Results are candidate matches. Check the model, variant, and condition before comparing. Totals include shipping only when the source reports it.</p>
-      <div class="filters"><label>Retailer<select id="retailer"><option value="">All retailers</option><option value="bestbuy">Best Buy</option><option value="ebay">eBay</option><option value="authorized">Authorized feed</option><option value="demo">Fictional demo</option></select></label><label>Match filter<select id="match"><option value="">All candidates</option><option value="gtin">Exact searched GTIN only</option></select></label><label>Sort<select id="sort"><option value="total">Known delivered total</option><option value="item">Item price</option></select></label></div>
+      <div class="filters"><label>Retailer<select id="retailer"><option value="">All retailers</option><option value="bestbuy">Best Buy</option><option value="ebay">eBay</option><option value="authorized">Authorized feed</option><option value="demo">Fictional demo</option></select></label><label>Match filter<select id="match"><option value="">All candidates</option><option value="gtin">Exact searched GTIN only</option></select></label><label>Condition<select id="condition-filter"><option value="">All conditions</option><option value="new">New</option><option value="used">Used / pre-owned</option><option value="refurbished">Refurbished</option><option value="other">Other / unknown</option></select></label><label>Maximum item price ($)<input id="max-price" type="number" min="0" max="1000000" step="0.01" placeholder="Any price"></label><label class="checkbox"><input type="checkbox" id="known-total"> Known shipping cost only</label><label>Sort<select id="sort"><option value="total">Known delivered total</option><option value="item">Item price</option></select></label></div>
       <div class="summary-metrics" aria-live="polite"><div><span>Visible offers</span><strong id="metric-count">0</strong></div><div><span>Lowest item price*</span><strong id="metric-item">—</strong></div><div><span>Lowest known total*</span><strong id="metric-total">—</strong></div></div><p class="fine">*Across visible candidates, which may be different variants or conditions. Not a verified same-product savings estimate.</p><p id="filter-note" class="fine" role="status"></p>
       <p class="status" id="search-status" role="status">Search to see offers from connected sources.</p>
       <ul class="source-list" id="sources" aria-label="Retailer connection statuses" hidden></ul>
@@ -62,8 +63,8 @@
         <ul id="stores" aria-labelledby="stores-title"></ul>
       </div>
     </section>
-    <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">A licensed history database schema is being prepared. Live retailer history and shared tracking are disabled until storage rights and per-user access are in place. <a href="https://elielcruz997.github.io/priceradar-usa/">Explore the fictional multi-store history charts</a>.</p></section>
-    <footer>PriceRadar USA 0.4 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
+    <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">Save personal price targets in <a href="/account.html">My account</a>. Historical retailer prices and automatic monitoring remain disabled pending data permissions. <a href="https://elielcruz997.github.io/priceradar-usa/">Explore the fictional multi-store history charts</a>.</p></section>
+    <footer>PriceRadar USA 0.5.1 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
   </main>
 </body>
 </html>

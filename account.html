@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account | PriceRadar USA</title><link rel="stylesheet" href="/live.css"><link rel="stylesheet" href="/hosted.css"><script defer src="/account.js"></script></head>
+<body><header class="site-header"><a class="brand" href="/">◉ PriceRadar <strong>USA</strong></a><nav aria-label="Main navigation"><a href="/">Compare prices</a><a href="/account.html" aria-current="page">My account</a></nav></header>
+<main><section class="hero"><p class="eyebrow">YOUR PRICE TRACKER</p><h1>Your personal watchlist.</h1><p>Save product barcodes and your target prices in USD. Private beta access is still required. Saved targets do not yet trigger automated alerts.</p></section>
+<p id="account-status" class="beta-banner" role="status">Checking account configuration…</p>
+<section class="panel" id="auth-panel" hidden><h2>Sign in to your beta account</h2><p class="muted">Use your email and a unique password. Ask the operator for an invitation. Public registration is not yet enabled.</p>
+<form id="auth-form"><div class="search-fields"><label>Email<input id="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="72" required></label></div><div class="filters"><button id="signin" type="submit">Sign in</button></div></form></section>
+<section class="panel" id="watch-panel" hidden><div class="section-heading"><h2>My saved products</h2><button id="logout" type="button" class="secondary">Sign out</button></div>
+<p class="muted">These are personal targets, not stored retailer offers. Only you can access your watchlist through your account. Up to 100 entries.</p>
+<form id="watch-form"><div class="search-fields"><label>Product name (your label)<input id="label" required maxlength="120"></label><label>UPC / GTIN<input id="gtin" inputmode="numeric" pattern="[0-9]{8}|[0-9]{12,14}" required maxlength="14"></label><label>Target USD<input id="target" type="number" step="0.01" min="0.01" max="1000000" required></label></div>
+<div class="filters"><label>Condition<select id="condition"><option value="new">New</option><option value="used">Used</option><option value="refurbished">Refurbished</option></select></label><button id="save" type="submit">Save target</button></div></form>
+<p id="watch-status" role="status" class="status"></p><div id="watch-list"></div></section>
+<footer>PriceRadar USA 0.5 · Private account preview · No automatic price monitoring yet.</footer></main></body></html>
