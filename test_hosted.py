@@ -1,0 +1,44 @@
+import base64
+import json
+import os
+import unittest
+from unittest.mock import patch
+from hosted import application, app
+
+PASSWORD = "a-private-test-password-12345"
+class HostedTests(unittest.TestCase):
+    def call(self, path, query="", auth=True, method="GET", cross_site=False):
+        env = {"PATH_INFO": path, "QUERY_STRING": query, "REQUEST_METHOD": method}
+        if auth:
+            env["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(("beta:" + PASSWORD).encode()).decode()
+        if cross_site:
+            env["HTTP_SEC_FETCH_SITE"] = "cross-site"
+        result = []
+        with patch.dict(os.environ, {"PRICERADAR_BETA_PASSWORD": PASSWORD}):
+            body = b"".join(application(env, lambda status, headers: result.append((status, dict(headers)))))
+        return result[0], body
+    def test_health(self):
+        self.assertEqual(self.call("/health", auth=False)[0][0], "200 OK")
+    def test_auth(self):
+        self.assertTrue(self.call("/", auth=False)[0][0].startswith("401"))
+    def test_home(self):
+        status, body = self.call("/")
+        self.assertEqual(status[0], "200 OK")
+        self.assertIn(b"PriceRadar", body)
+        self.assertIn("Content-Security-Policy", status[1])
+    def test_no_writes(self):
+        self.assertTrue(self.call("/api/tracks", method="POST")[0][0].startswith("405"))
+    def test_no_shared_watchlist(self):
+        self.assertTrue(self.call("/api/tracks")[0][0].startswith("404"))
+    def test_validation(self):
+        self.assertTrue(self.call("/api/search", "q=Sony&zip=123")[0][0].startswith("400"))
+    def test_cross_site(self):
+        self.assertTrue(self.call("/api/search", "q=Sony", cross_site=True)[0][0].startswith("403"))
+    def test_search_does_not_expose_tracking(self):
+        with patch.object(app, "can_fetch", return_value=True), patch.object(app, "search", return_value={"offers":[{"trackable": True}], "sources":[]}):
+            status, body = self.call("/api/search", "q=Sony")
+        self.assertEqual(status[0], "200 OK")
+        self.assertFalse(json.loads(body)["offers"][0]["trackable"])
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,14 @@
+:root { --surface: #fff; --hero: #e2f1e9; }
+.site-header { position: sticky; top: 0; z-index: 2; }
+.hero { background: var(--hero); border: 1px solid var(--line); }
+.hero h1 { margin-top: 8px; max-width: 20ch; }
+.panel { background: var(--surface); box-shadow: 0 8px 26px #102e2a08; }
+.beta-banner { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 14px 18px; margin-bottom: 18px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 16px 0; }
+.filters select { font: inherit; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); padding: 10px; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #101c20; --surface: #182b30; --ink: #e7f4ed; --muted: #acc5bd; --line: #39534e; --green: #64d5af; --deep: #102e2a; --hero: #213b35; }
+:root[data-theme="dark"] input:not([type=checkbox]), :root[data-theme="dark"] button.secondary { background: var(--surface); color: var(--ink); }
+:root[data-theme="dark"] button:not(.secondary) { color: #102e2a; }
+:root[data-theme="dark"] .site-header button { color: white; background: #24423e; }
+:root[data-theme="dark"] th, :root[data-theme="dark"] td, :root[data-theme="dark"] .store-panel, :root[data-theme="dark"] .source-list li { background: var(--surface); color: var(--ink); }
+@media(max-width:600px){ .site-header { position: static; } .zip-label { width:100%; } .search-fields button { width:100%; } .filters label { width:100%; } }
