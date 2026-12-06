@@ -114,7 +114,7 @@ function renderOffers(offers, zip) {
   const groupCondition = (value) => {
     const c = String(value || "").trim().toLowerCase();
     if (/refurbished|remanufactured/.test(c)) return "refurbished";
-    if (/^(used|pre-owned|preowned)(\\b|$)/.test(c) || ["like new","very good","good","acceptable"].includes(c)) return "used";
+    if (["used","pre-owned","preowned","like new","very good","good","acceptable"].some(v => c === v || c.startsWith(v+" "))) return "used";
     if (c === "new" || c === "brand new") return "new";
     return "other";
   };
