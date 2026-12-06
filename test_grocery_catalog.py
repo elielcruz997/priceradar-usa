@@ -24,7 +24,9 @@ class CatalogTests(unittest.TestCase):
             self.assertIsNone(result["items"][0]["image_url"])
             self.assertEqual(result["license"],"CC0 1.0")
             self.assertEqual(search("milk",path)["items"],[])
-            self.assertEqual(search('bread" OR "*',path)["items"],[])
+            self.assertEqual(terms('bread" OR "*'),'"bread"* AND "or"*')
+            self.assertEqual([p["gtin"] for p in search('bread" OR "*',path)["items"]],["00813305015736"])
+            self.assertEqual(search('bread" OR "peanut',path)["items"],[])
             with self.assertRaises(CatalogUnavailable):search("bread",Path(td)/"missing")
     def test_query_validation(self):
         self.assertEqual(terms("bread & butter"),'"bread"* AND "butter"*')
