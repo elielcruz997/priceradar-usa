@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Look up US retailer offers, check nearby pickup, and follow supported prices.">
+  <title>Live price search | PriceRadar USA</title>
+  <link rel="stylesheet" href="/live.css">
+  <link rel="stylesheet" href="/hosted.css">
+  <script defer src="/hosted.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to search</a>
+  <header class="site-header">
+    <a class="brand" href="/">◉ PriceRadar <strong>USA</strong></a>
+    <nav aria-label="Main navigation">
+      <a href="https://elielcruz997.github.io/priceradar-usa/">Sample charts</a>
+      <a href="/" aria-current="page">Live search</a>
+      <button type="button" class="secondary" id="theme">Dark mode</button>
+    </nav>
+  </header>
+  <main id="main">
+    <p class="beta-banner" id="beta-status" role="status">Checking beta configuration…</p>
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">PRICE CHECK · US DOLLARS</p>
+      <h1 id="page-title">One search. Every supported US price.</h1>
+      <p>Search supported US sources by product name or barcode. Add a ZIP code to check shipping or nearby pickup where supported.</p>
+      <form id="search-form">
+        <div class="search-fields">
+          <label>Product name or GTIN
+            <input id="query" name="q" minlength="2" maxlength="100" required placeholder="e.g. Sony WH-1000XM5" autocomplete="off">
+          </label>
+          <label class="zip-label">US ZIP code <span>(optional)</span>
+            <input id="zip" name="zip" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" placeholder="e.g. 55423" autocomplete="postal-code">
+          </label>
+          <button type="submit" id="search-button">Find prices</button>
+        </div>
+        <label class="checkbox"><input type="checkbox" id="pickup"> Only eBay local pickup</label>
+        <p class="fine">For Best Buy pickup, leave this unchecked and use Nearby pickup on a Best Buy result.</p>
+        <p class="fine">Your search and ZIP code are sent to connected retailer APIs to check offers and availability.</p>
+      </form>
+    </section>
+    <section class="panel" aria-labelledby="results-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">COMPARE</p><h2 id="results-title">Search results</h2></div>
+        <span class="tag">Before sales tax</span>
+      </div>
+      <p class="muted">Results are candidate matches. Check the model, variant, and condition before comparing. Totals include shipping only when the source reports it.</p>
+      <div class="filters"><label>Retailer<select id="retailer"><option value="">All retailers</option><option value="bestbuy">Best Buy</option><option value="ebay">eBay</option><option value="authorized">Authorized feed</option><option value="demo">Fictional demo</option></select></label><label>Match filter<select id="match"><option value="">All candidates</option><option value="gtin">Exact searched GTIN only</option></select></label><label>Sort<select id="sort"><option value="total">Known delivered total</option><option value="item">Item price</option></select></label></div>
+      <p class="status" id="search-status" role="status">Search to see offers from connected sources.</p>
+      <ul class="source-list" id="sources" aria-label="Retailer connection statuses" hidden></ul>
+      <div class="table-wrap" id="offer-wrap" hidden tabindex="0" role="region" aria-label="Price comparison table">
+        <table>
+          <thead><tr><th scope="col">Offer</th><th scope="col">Item</th><th scope="col">Shipping</th><th scope="col">Total</th><th scope="col">Check offer</th></tr></thead>
+          <tbody id="offers"></tbody>
+        </table>
+      </div>
+      <div class="store-panel" id="store-panel" hidden>
+        <h3 id="stores-title">Nearby pickup</h3>
+        <p class="status" id="stores-status" role="status"></p>
+        <ul id="stores" aria-labelledby="stores-title"></ul>
+      </div>
+    </section>
+    <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">Live retailer history and shared tracking are disabled in this private preview until storage rights and per-user access are in place. <a href="https://elielcruz997.github.io/priceradar-usa/">Explore the fictional multi-store history charts</a>.</p></section>
+    <footer>PriceRadar USA 0.3 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
+  </main>
+</body>
+</html>
