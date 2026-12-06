@@ -233,3 +233,7 @@ $("theme").addEventListener("click", () => setTheme(document.documentElement.dat
 request("/api/status").then(data => {
   $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
+
+// User-initiated lookup from the private watchlist: prefill only, never auto-fetch.
+const savedQuery=new URLSearchParams(location.search).get("q");
+if(savedQuery&&/^(?:[0-9]{8}|[0-9]{12,14})$/.test(savedQuery))$("query").value=savedQuery;

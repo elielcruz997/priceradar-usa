@@ -27,9 +27,10 @@ async function api(path, method="GET", body, authenticated=false) {
   return text?JSON.parse(text):null;
 }
 function clearSession() {
-  generation++; token=""; items=[]; $("watch-list").replaceChildren(); $("watch-panel").hidden=true; $("auth-panel").hidden=false;
+  generation++; token=""; items=[]; $("dash-count").textContent="0"; $("watch-list").replaceChildren(); $("watch-panel").hidden=true; $("auth-panel").hidden=false;
 }
 function render() {
+  $("dash-count").textContent=String(items.length);
   const nodes=items.map(item=>{
     const row=document.createElement("article"); row.className="track";
     const title=document.createElement("h3"); title.textContent=item.label;
@@ -40,7 +41,9 @@ function render() {
       try{await api("/rest/v1/priceradar_watchlist?slot=eq."+encodeURIComponent(item.slot),"DELETE",undefined,true);await load();}
       catch(e){status("watch-status",e.message);}finally{busy=false;remove.disabled=false;}
     });
-    row.append(title,desc,remove); return row;
+    const search=document.createElement("a"); search.href="/?q="+encodeURIComponent(item.gtin);search.textContent="Look up current prices";
+    const actions=document.createElement("div");actions.className="dashboard-actions";actions.append(search,remove);
+    row.append(title,desc,actions); return row;
   });
   $("watch-list").replaceChildren(...nodes);
   status("watch-status",items.length+" / 100 saved targets. Monitoring is not enabled.");
