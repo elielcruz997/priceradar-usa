@@ -22,6 +22,16 @@
     const p=new URLSearchParams(hash.replace(/^#/,"")),code=p.get("gtin"),target=p.get("target");
     return {code:canonical(code)?code:"",target:target&&/^\d+(?:\.\d{1,2})?$/.test(target)&&Number(target)>0&&Number(target)<=1000000?target:""};
   }
-  const api={canonical,zipMatch,compare,readPrefill};
+  function observedCandidates(rows,query){
+    const words=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const seen=new Set(),items=[];
+    for(const r of rows){
+      if(!canonical(r.product_code)||!r.product||seen.has(r.gtin)||!words.every(w=>r.product.toLowerCase().includes(w)))continue;
+      seen.add(r.gtin);items.push({gtin:r.gtin,code:r.product_code,name:r.product,brand:"",quantity:"",image_url:null,observed_day:r.day});
+      if(items.length>=20)break;
+    }
+    return items;
+  }
+  const api={canonical,zipMatch,compare,readPrefill,observedCandidates};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.PriceRadarGrocery=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
