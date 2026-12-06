@@ -11,6 +11,7 @@ from urllib.parse import parse_qs
 from providers import ProviderError, configured
 from server import App
 import open_prices
+import grocery_catalog
 
 ROOT = Path(__file__).resolve().parent
 DEMO = os.getenv("PRICERADAR_DEMO", "1") == "1"
@@ -24,6 +25,7 @@ ASSETS = {
     "/basket.js": ("basket.js", "text/javascript; charset=utf-8"),
     "/basket-core.js": ("basket-core.js", "text/javascript; charset=utf-8"),
     "/history.html": ("history.html", "text/html; charset=utf-8"),
+    "/grocery-core.js": ("grocery-core.js", "text/javascript; charset=utf-8"),
     "/open-history.js": ("open-history.js", "text/javascript; charset=utf-8"),
     "/history.js": ("history.js", "text/javascript; charset=utf-8"),
     "/history-core.js": ("history-core.js", "text/javascript; charset=utf-8"),
@@ -53,7 +55,7 @@ def application(environ, start_response):
             ("Content-Type", mime), ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
             ("Referrer-Policy", "no-referrer"), ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()"), ("X-Robots-Tag", "noindex, nofollow"),
-            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'" + account_origin),
+            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com https://images.openfoodfacts.org; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'" + account_origin),
             *extra,
         ]
         start_response(status, headers)
@@ -85,7 +87,7 @@ def application(environ, start_response):
         return respond("200 OK", config)
     if path == "/api/status":
         return respond("200 OK", {"demo": DEMO, "sources": sorted(app.providers)})
-    if path not in ("/api/search", "/api/stores", "/api/open-history"):
+    if path not in ("/api/search", "/api/stores", "/api/open-history", "/api/grocery-catalog"):
         return respond("404 Not Found", {"error": "Not found."})
     if method != "GET":
         return respond("405 Method Not Allowed", {"error": "Use GET."})
@@ -101,6 +103,10 @@ def application(environ, start_response):
             if len(values) != 1:
                 raise ValueError("Repeated parameter.")
             return values[0].strip()
+        if path == "/api/grocery-catalog":
+            if set(params) != {"q"}:
+                raise ValueError("Provide a grocery product name.")
+            return respond("200 OK", grocery_catalog.search(param("q")))
         if path == "/api/open-history":
             code, sample = param("gtin"), param("sample")
             if set(params) - {"gtin", "sample"} or (bool(code) == (sample == "1")) or sample not in ("", "1"):

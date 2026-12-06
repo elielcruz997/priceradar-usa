@@ -4,6 +4,10 @@ on:
     branches: [v0.3-hosted-beta]
     paths:
       - open_prices.py
+      - grocery_catalog.py
+      - test_grocery_catalog.py
+      - grocery-core.js
+      - open-history.js
       - .github/workflows/open-prices-smoke.yml
       - test_open_prices.py
       - smoke_open_prices.py

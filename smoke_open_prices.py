@@ -1,6 +1,7 @@
 """Opt-in live smoke test. Never run from routine unittest discovery."""
 from time import sleep
 import open_prices
+import grocery_catalog
 
 def main():
     sample = open_prices.lookup()
@@ -19,6 +20,10 @@ def main():
     if not exact["rows"] or not all(r["gtin"] == first["gtin"] for r in exact["rows"]):
         raise SystemExit("FAIL: exact GTIN lookup returned no matching records")
     print("PASS: live exact GTIN lookup returned", len(exact["rows"]), "US observations", flush=True)
+    products=grocery_catalog.search("Cheerios")["items"]
+    if not products:
+        raise SystemExit("FAIL: no US catalog candidates")
+    print("PASS: live US name search returned",len(products),"candidates;",sum(bool(p["image_url"]) for p in products),"licensed image URLs",flush=True)
 
 if __name__ == "__main__":
     main()
