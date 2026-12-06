@@ -88,7 +88,7 @@
       const values=cat==="phones"?[...t.matchAll(/\b(\d+)\s*(gb|tb)\b/g)].map(m=>Number(m[1])*(m[2]==="tb"?1024:1)):specValues(title,"storage");
       if(!values.includes(Number(filters.storage)))return false;
     }
-    if(filters.screen&&!specValues(title,"screen").some(v=>Math.abs(v-Number(filters.screen))<0.7))return false;
+    if(filters.screen&&!specValues(title,"screen").some(v=>Math.abs(v-Number(filters.screen))<(cat==="laptops"&&Number.isInteger(Number(filters.screen))?0.65:0.11)))return false;
     if(filters.color){
       const wanted=String(filters.color).toLowerCase();
       const colors={
