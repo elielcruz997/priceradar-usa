@@ -19,7 +19,7 @@
   function category(query,requested="auto"){
     if(requested!=="auto")return requested;
     const q=String(query||"").toLowerCase();
-    if(accessory(q))return "accessories";
+    if(accessory(q)||/\b(?:case|cover|charger|battery|adapter|cable|replacement screen)\s*$/.test(q))return "accessories";
     if(/\b(?:iphone|smartphone|pixel\s+\d|galaxy\s+s\d|cell phone)\b/.test(q))return "phones";
     if(/\b(?:macbook|laptop|notebook computer|chromebook|thinkpad)\b/.test(q))return "laptops";
     return "all";
@@ -28,7 +28,8 @@
     const t=String(title||"").toLowerCase();
     return /\b(?:back glass|rear glass|screen protector|replacement (?:screen|display|battery|keyboard|housing|glass|part|camera)|protective case|phone case|charging cable|flex cable|digitizer|logic board|motherboard|dummy phone|empty box|box only|parts only|for parts|not working)\b/.test(t)
       || /^(?:(?:new|genuine|original|oem|apple)\s+)*(?:case|cover|charger|battery|screen|display|glass|housing|adapter|keyboard|cable|camera module|repair kit)\b/.test(t)
-      || /\b(?:case|cover|charger|battery|screen|display|housing|glass|adapter|keyboard|cable|repair kit)\s+(?:for|compatible with|fits)\b/.test(t);
+      || /\b(?:case|cover|charger|battery|screen|display|housing|glass|adapter|keyboard|cable|repair kit)\s+(?:for|compatible with|fits)\b/.test(t)
+      || /\b(?:iphone|macbook|galaxy|pixel)\b.*\b(?:case|cover|charger|screen protector|replacement battery|adapter|cable)\s*$/.test(t)&&!/\b(?:with|includes|including|and)\s+(?:a\s+)?(?:case|cover|charger|adapter|cable)\s*$/.test(t);
   }
   function specValues(value,unit){
     const s=String(value||"").toLowerCase();
