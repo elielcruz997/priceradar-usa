@@ -1,0 +1,276 @@
+"""Small adapters for official US retail APIs and explicitly authorized local data."""
+
+import base64
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import re
+from threading import Lock
+from time import monotonic
+from urllib.error import HTTPError
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class ProviderError(Exception):
+    pass
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def request_json(url, *, headers=None, form=None):
+    req = Request(url, headers={"Accept": "application/json", **(headers or {})},
+                  data=urlencode(form).encode() if form else None)
+    try:
+        with build_opener(NoRedirect()).open(req, timeout=7) as reply:
+            body = reply.read(2_000_001)
+        if len(body) > 2_000_000:
+            raise ProviderError("Retailer response exceeded the size limit.")
+        data = json.loads(body)
+    except HTTPError as exc:
+        if exc.code in (401, 403):
+            raise ProviderError("Retailer denied access. Check the key and API permissions.") from None
+        if exc.code == 429:
+            raise ProviderError("Retailer rate limit reached. Try again later.") from None
+        raise ProviderError("Retailer could not complete this request.") from None
+    except (OSError, ValueError, RecursionError):
+        raise ProviderError("Retailer did not return usable data. Try again later.") from None
+    if not isinstance(data, dict):
+        raise ProviderError("Retailer returned an unexpected response.")
+    return data
+
+
+def cents(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        amount = Decimal(str(value)) * 100
+        if not amount.is_finite() or not 0 <= amount <= 100_000_000:
+            return None
+        if amount != amount.to_integral_value():
+            return None
+        return int(amount)
+    except (InvalidOperation, ValueError, OverflowError):
+        return None
+
+
+def usd(obj):
+    return cents(obj.get("value")) if isinstance(obj, dict) and obj.get("currency") == "USD" else None
+
+
+def is_gtin(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{8}|[0-9]{12,14}", value):
+        return False
+    return sum(int(digit) * (1 if i % 2 == 0 else 3)
+               for i, digit in enumerate(reversed(value))) % 10 == 0
+
+
+def text(value, limit=200):
+    return value.strip()[:limit] if isinstance(value, str) else ""
+
+
+def safe_url(url, domains=()):
+    if not isinstance(url, str) or len(url) > 1000 or "\\" in url or any(ord(c) < 33 for c in url):
+        return None
+    try:
+        u = urlsplit(url)
+        if (u.scheme == "https" and u.hostname and not u.username and not u.password
+                and u.port in (None, 443) and (not domains or u.hostname in domains)):
+            return url
+    except ValueError:
+        pass
+    return None
+
+
+def offer(provider, id, title, price, shipping, url, *, condition="", gtin=None, sku=None,
+          trackable=False, available=None):
+    return {
+        "provider": provider, "id": id, "title": title, "price_cents": price,
+        "shipping_cents": shipping, "url": url, "condition": condition,
+        "gtin": gtin if is_gtin(gtin) else None, "sku": sku,
+        "observed_at": now(), "trackable": trackable, "available": available,
+    }
+
+
+class BestBuy:
+    name = "bestbuy"
+
+    def __init__(self, key):
+        self.key = key
+
+    def search(self, query, zip_code, pickup):
+        if pickup:
+            return []  # Product keyword search is not inventory search; stores are queried by SKU.
+        if is_gtin(query) and len(query.lstrip("0")) <= 12 and len(query) >= 12:
+            criterion = "upc=" + query.lstrip("0").zfill(12)
+        elif is_gtin(query):
+            return []
+        else:
+            words = re.findall(r"[A-Za-z0-9-]+", query)[:8]
+            if not words:
+                return []
+            criterion = "&".join("search=" + quote(word, safe="") for word in words)
+        url = "https://api.bestbuy.com/v1/products(" + criterion + ")?" + urlencode({
+            "apiKey": self.key, "format": "json", "pageSize": 12,
+            "show": "sku,name,salePrice,url,upc,onlineAvailability",
+        })
+        result = []
+        items = request_json(url).get("products", [])
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            sku = str(item.get("sku", ""))
+            title = text(item.get("name"))
+            cost = cents(item.get("salePrice"))
+            link = safe_url(item.get("url"), ("www.bestbuy.com", "bestbuy.com"))
+            if not re.fullmatch(r"[0-9]{1,14}", sku) or not title or not link or not cost:
+                continue
+            result.append(offer(self.name, sku, title, cost, None, link, gtin=item.get("upc"),
+                                sku=sku, available=item.get("onlineAvailability") is True))
+        return result
+
+    def stores(self, sku, zip_code):
+        url = f"https://api.bestbuy.com/v1/products/{sku}/stores.json?" + urlencode({
+            "apiKey": self.key, "postalCode": zip_code,
+        })
+        stores = request_json(url).get("stores", [])
+        if not isinstance(stores, list):
+            raise ProviderError("The retailer did not return a store list.")
+        return [{
+            "name": text(s.get("name")), "city": text(s.get("city")),
+            "state": text(s.get("state"), 2), "postal_code": text(s.get("postalCode"), 10),
+            "distance": s.get("distance") if type(s.get("distance")) in (int, float) and 0 <= s["distance"] <= 10000 and isfinite(s["distance"]) else None,
+            "low_stock": s.get("lowStock") is True,
+        } for s in stores[:40] if isinstance(s, dict)]
+
+
+class Ebay:
+    name = "ebay"
+
+    def __init__(self, client_id, secret):
+        self.credentials = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
+        self.token = ""
+        self.expires = 0
+        self.lock = Lock()
+
+    def access_token(self):
+        with self.lock:
+            if monotonic() >= self.expires:
+                body = request_json("https://api.ebay.com/identity/v1/oauth2/token",
+                    headers={"Authorization": "Basic " + self.credentials,
+                             "Content-Type": "application/x-www-form-urlencoded"},
+                    form={"grant_type": "client_credentials",
+                          "scope": "https://api.ebay.com/oauth/api_scope"})
+                token = body.get("access_token")
+                if not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,4096}", token):
+                    raise ProviderError("eBay did not issue an application token.")
+                self.token = token
+                ttl = body.get("expires_in")
+                self.expires = monotonic() + (max(0, min(ttl, 7200) - 60) if type(ttl) is int else 0)
+            return self.token
+
+    def search(self, query, zip_code, pickup):
+        params = {"gtin" if is_gtin(query) else "q": query, "limit": 16}
+        filters = ["buyingOptions:{FIXED_PRICE}", "itemLocationCountry:US"]
+        headers = {"Authorization": "Bearer " + self.access_token(),
+                   "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"}
+        if zip_code:
+            headers["X-EBAY-C-ENDUSERCTX"] = "contextualLocation=" + quote(
+                f"country=US,zip={zip_code}", safe="")
+        if pickup:
+            filters += ["deliveryOptions:{SELLER_ARRANGED_LOCAL_PICKUP}", "pickupCountry:US",
+                        f"pickupPostalCode:{zip_code}", "pickupRadius:25",
+                        "pickupRadiusUnit:mi"]
+        else:
+            filters.append("deliveryCountry:US")
+            if zip_code:
+                filters.append(f"deliveryPostalCode:{zip_code}")
+        params["filter"] = ",".join(filters)
+        items = request_json("https://api.ebay.com/buy/browse/v1/item_summary/search?"
+                             + urlencode(params), headers=headers).get("itemSummaries", [])
+        result = []
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            id, title = text(item.get("itemId"), 120), text(item.get("title"))
+            cost, link = usd(item.get("price")), safe_url(item.get("itemWebUrl"),
+                                                        ("www.ebay.com", "ebay.com"))
+            if not (id and title and cost and link):
+                continue
+            shipping_options = item.get("shippingOptions", [])
+            ship = [usd(s.get("shippingCost")) for s in shipping_options
+                    if isinstance(s, dict)] if isinstance(shipping_options, list) else []
+            known = [s for s in ship if s is not None]
+            result.append(offer(self.name, id, title, cost,
+                                min(known) if known and not pickup else None, link,
+                                condition=text(item.get("condition"), 50)))
+        return result
+
+
+class LocalCatalog:
+    """An operator-owned or explicitly tracking-licensed file; never populated by retail APIs."""
+
+    def __init__(self, name, path):
+        self.name = name
+        self.path = Path(path)
+
+    def offers(self):
+        try:
+            with self.path.open("rb") as file:
+                body = file.read(1_000_001)
+            data = json.loads(body) if len(body) <= 1_000_000 else None
+        except (OSError, ValueError, RecursionError) as exc:
+            raise ProviderError("The local catalog could not be read.") from exc
+        if not isinstance(data, list):
+            raise ProviderError("The local catalog must be a JSON offer list.")
+        result = {}
+        for row in data[:1000]:
+            if not isinstance(row, dict):
+                continue
+            id, title = text(row.get("id"), 80), text(row.get("title"))
+            price = row.get("price_cents")
+            ship = row.get("shipping_cents")
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", id) or not title or (
+                type(price) is not int or not 0 < price <= 10_000_000
+            ):
+                continue
+            result[id] = offer(self.name, id, title, price,
+                ship if type(ship) is int and 0 <= ship <= 100_000_000 else None,
+                safe_url(row.get("url")) if self.name == "authorized" else None,
+                condition=text(row.get("condition"), 50), gtin=row.get("gtin"), trackable=True)
+        return result
+
+    def search(self, query, zip_code, pickup):
+        if pickup:
+            return []
+        return [o for o in self.offers().values() if (
+            o["gtin"] and o["gtin"].lstrip("0") == query.lstrip("0")
+            if is_gtin(query)
+            else all(word in o["title"].lower() for word in query.lower().split())
+        )][:20]
+
+    def get(self, id):
+        return self.offers().get(id)
+
+
+def configured(root, *, demo=False):
+    if demo:
+        return {"demo": LocalCatalog("demo", root / "demo-offers.json")}
+    providers = {}
+    if key := os.environ.get("BESTBUY_API_KEY"):
+        providers["bestbuy"] = BestBuy(key)
+    if os.environ.get("EBAY_CLIENT_ID") and os.environ.get("EBAY_CLIENT_SECRET"):
+        providers["ebay"] = Ebay(os.environ["EBAY_CLIENT_ID"], os.environ["EBAY_CLIENT_SECRET"])
+    if path := os.environ.get("PRICERADAR_AUTHORIZED_FEED"):
+        providers["authorized"] = LocalCatalog("authorized", path)
+    return providers
