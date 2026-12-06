@@ -16,8 +16,45 @@
   }
   const validPrice=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
   const tokens=s=>String(s||"").toLowerCase().match(/[a-z0-9]+/g)||[];
-  function relevance(query,title){
-    const q=tokens(query), t=new Set(tokens(title));
+  function category(query,requested="auto"){
+    if(requested!=="auto")return requested;
+    const q=String(query||"").toLowerCase();
+    if(accessory(q))return "accessories";
+    if(/\b(?:iphone|smartphone|pixel\s+\d|galaxy\s+s\d|cell phone)\b/.test(q))return "phones";
+    if(/\b(?:macbook|laptop|notebook computer|chromebook|thinkpad)\b/.test(q))return "laptops";
+    return "all";
+  }
+  function accessory(title){
+    const t=String(title||"").toLowerCase();
+    return /\b(?:back glass|rear glass|screen protector|replacement (?:screen|display|battery|keyboard|housing|glass|part|camera)|protective case|phone case|charging cable|flex cable|digitizer|logic board|motherboard|dummy phone|empty box|box only|parts only|for parts|not working)\b/.test(t)
+      || /^(?:(?:new|genuine|original|oem|apple)\s+)*(?:case|cover|charger|battery|screen|display|glass|housing|adapter|keyboard|cable|camera module|repair kit)\b/.test(t)
+      || /\b(?:case|cover|charger|battery|screen|display|housing|glass|adapter|keyboard|cable|repair kit)\s+(?:for|compatible with|fits)\b/.test(t);
+  }
+  function specValues(value,unit){
+    const s=String(value||"").toLowerCase();
+    if(unit==="ram")return [...s.matchAll(/\b(\d+)\s*gb\s*(?:ram|memory|unified memory)\b|\b(?:ram|unified memory|memory)\s*[:=]?\s*(\d+)\s*gb\b/g)].map(m=>Number(m[1]||m[2]));
+    if(unit==="storage")return [...s.matchAll(/\b(\d+)\s*(gb|tb)\s*(?:ssd|storage|rom|hdd)\b|\b(?:ssd|storage|rom|hdd)\s*[:=]?\s*(\d+)\s*(gb|tb)\b/g)].map(m=>Number(m[1]||m[3])*((m[2]||m[4])==="tb"?1024:1));
+    return [...s.matchAll(/\b(\d{1,2}(?:\.\d+)?)\s*(?:inch(?:es)?\b|["″])/g)].map(m=>Number(m[1]));
+  }
+  function phoneModel(value){
+    const m=String(value||"").toLowerCase().match(/\biphone\s+(\d{1,2})\s*(pro\s+max|pro|max|plus|mini|e\b)?/);
+    return m?{generation:m[1],variant:(m[2]||"").replace(/\s+/g," ")}:null;
+  }
+  function relevance(query,title,requested="auto"){
+    const q=tokens(query), t=new Set(tokens(title)), cat=category(query,requested);
+    if(["phones","laptops","electronics"].includes(cat)&&accessory(title))return -1;
+    const expected=phoneModel(query), actualPhone=phoneModel(title);
+    if(expected&&actualPhone&&expected.generation===actualPhone.generation&&expected.variant&&actualPhone.variant!==expected.variant)return -1;
+    for(const unit of ["ram","storage","screen"]){
+      const wanted=specValues(query,unit), actual=specValues(title,unit);
+      if(wanted.length&&actual.length&&!wanted.some(x=>actual.some(y=>unit==="screen"?Math.abs(x-y)<0.7:x===y)))return -1;
+    }
+    // Phone capacities often appear without a storage label.
+    if(cat==="phones"){
+      const capacities=s=>[...String(s||"").toLowerCase().matchAll(/\b(\d+)\s*(gb|tb)\b/g)].map(m=>Number(m[1])*(m[2]==="tb"?1024:1));
+      const wanted=capacities(query), actual=capacities(title);
+      if(wanted.length&&actual.length&&!wanted.some(x=>actual.includes(x)))return -1;
+    }
     // Reject an explicitly different Apple chip or iPhone generation.
     // These are title heuristics, never verified product identities.
     const chips=q.filter(x=>/^m[1-9][0-9]?$/.test(x));
@@ -33,15 +70,17 @@
     if(requested&&reported&&requested!==reported)return null;
     if(c==="parts")return null;
     if(c!==line.condition&&!includeOther)return null;
-    const score=requested?0:relevance(line.query,o.title);
+    const cat=category(line.query,line.category||"auto");
+    if(["phones","laptops","electronics"].includes(cat)&&accessory(o.title))return null;
+    const score=requested?0:relevance(line.query,o.title,cat);
     if(score<0)return null;
     const exact=Boolean(requested&&reported===requested&&c===line.condition);
     const total=validPrice(o.shipping_cents)?o.price_cents+o.shipping_cents:null;
     return {offer:o,exact,total,score,conditionMatch:c===line.condition};
   }
-  function options(line,includeOther=false){
+  function options(line,includeOther=false,sort="relevance"){
     return (Array.isArray(line.offers)?line.offers:[]).map(o=>classify(line,o,includeOther)).filter(Boolean)
-      .sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.conditionMatch)-Number(a.conditionMatch)||b.score-a.score||(a.total??Infinity)-(b.total??Infinity)||a.offer.price_cents-b.offer.price_cents);
+      .sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.conditionMatch)-Number(a.conditionMatch)||(sort==="price"?a.offer.price_cents-b.offer.price_cents:sort==="total"?(a.total??Infinity)-(b.total??Infinity):b.score-a.score)||(a.total??Infinity)-(b.total??Infinity)||a.offer.price_cents-b.offer.price_cents);
   }
   function compare(lines){
     const providers=new Set(), each=[];
@@ -70,7 +109,7 @@
     const unknownShipping=picked.filter(c=>!validPrice(c.offer.shipping_cents)).length;
     return {count:picked.length,itemSubtotal,knownShipping,unknownShipping,total:picked.length===count&&count>0&&!unknownShipping?itemSubtotal+knownShipping:null};
   }
-  const api={gtin,condition,compare,options,relevance,selectionTotals};
+  const api={gtin,condition,compare,options,relevance,selectionTotals,category,accessory};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.PriceRadarBasket=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
