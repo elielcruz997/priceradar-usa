@@ -10,6 +10,7 @@ from urllib.parse import parse_qs
 
 from providers import ProviderError, configured
 from server import App
+import open_prices
 
 ROOT = Path(__file__).resolve().parent
 DEMO = os.getenv("PRICERADAR_DEMO", "1") == "1"
@@ -23,6 +24,7 @@ ASSETS = {
     "/basket.js": ("basket.js", "text/javascript; charset=utf-8"),
     "/basket-core.js": ("basket-core.js", "text/javascript; charset=utf-8"),
     "/history.html": ("history.html", "text/html; charset=utf-8"),
+    "/open-history.js": ("open-history.js", "text/javascript; charset=utf-8"),
     "/history.js": ("history.js", "text/javascript; charset=utf-8"),
     "/history-core.js": ("history-core.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -83,7 +85,7 @@ def application(environ, start_response):
         return respond("200 OK", config)
     if path == "/api/status":
         return respond("200 OK", {"demo": DEMO, "sources": sorted(app.providers)})
-    if path not in ("/api/search", "/api/stores"):
+    if path not in ("/api/search", "/api/stores", "/api/open-history"):
         return respond("404 Not Found", {"error": "Not found."})
     if method != "GET":
         return respond("405 Method Not Allowed", {"error": "Use GET."})
@@ -99,6 +101,11 @@ def application(environ, start_response):
             if len(values) != 1:
                 raise ValueError("Repeated parameter.")
             return values[0].strip()
+        if path == "/api/open-history":
+            code, sample = param("gtin"), param("sample")
+            if set(params) - {"gtin", "sample"} or (bool(code) == (sample == "1")) or sample not in ("", "1"):
+                raise ValueError("Provide one valid GTIN or request recent US samples.")
+            return respond("200 OK", open_prices.lookup(code or None))
         zip_code = param("zip")
         if zip_code and not re.fullmatch(r"[0-9]{5}", zip_code):
             raise ValueError("Enter a five-digit US ZIP code.")

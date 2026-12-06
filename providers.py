@@ -28,11 +28,11 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def request_json(url, *, headers=None, form=None):
+def request_json(url, *, headers=None, form=None, timeout=7):
     req = Request(url, headers={"Accept": "application/json", **(headers or {})},
                   data=urlencode(form).encode() if form else None)
     try:
-        with build_opener(NoRedirect()).open(req, timeout=7) as reply:
+        with build_opener(NoRedirect()).open(req, timeout=timeout) as reply:
             body = reply.read(2_000_001)
         if len(body) > 2_000_000:
             raise ProviderError("Retailer response exceeded the size limit.")

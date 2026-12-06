@@ -1,0 +1,21 @@
+name: Open Prices live verification
+on:
+  pull_request:
+    branches: [v0.3-hosted-beta]
+    paths:
+      - open_prices.py
+      - .github/workflows/open-prices-smoke.yml
+      - test_open_prices.py
+      - smoke_open_prices.py
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python smoke_open_prices.py
