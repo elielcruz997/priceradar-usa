@@ -88,4 +88,5 @@ assert.equal(options(phoneOptions)[0].offer.price_cents,80000);
 assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{ram:"16",storage:"512",screen:"13"}},{title:'MacBook Air M4 13.6" 16GB RAM 512GB SSD'}),true);
 assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{ram:"16"}},{title:"MacBook Air M4 24GB RAM"}),false);
 assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{storage:"512"}},{title:"MacBook Air M4"}),false);
+assert.equal(matchesFilters({query:"iPhone",category:"phones",filters:{screen:"6.7"}},{title:'iPhone 6.9" 256GB'}),false);
 console.log("Basket tests passed");
