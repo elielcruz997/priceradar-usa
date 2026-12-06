@@ -143,5 +143,9 @@ def application(environ, start_response):
         return respond("200 OK", {"stores": app.providers["bestbuy"].stores(sku, zip_code)})
     except ValueError as exc:
         return respond("400 Bad Request", {"error": str(exc)})
+    except grocery_catalog.CatalogLimited as exc:
+        return respond("429 Too Many Requests", {"error": str(exc)})
+    except grocery_catalog.CatalogUnavailable as exc:
+        return respond("503 Service Unavailable", {"error": str(exc)})
     except ProviderError:
         return respond("502 Bad Gateway", {"error": "Retailer lookup unavailable."})

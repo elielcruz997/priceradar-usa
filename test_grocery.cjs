@@ -10,3 +10,7 @@ assert.equal(g.compare(rows,{store:"2"}).rows.length,1);
 assert.deepEqual(g.readPrefill("#gtin=0813305015736&target=11.00"),{code:"0813305015736",target:"11.00"});
 assert.deepEqual(g.readPrefill("#gtin=00000000&target=-1"),{code:"",target:""});
 console.log("Grocery comparison tests passed");
+const observed=[{gtin:"00813305015736",product_code:"0813305015736",product:"Organic sliced bread",day:"2026-12-05"},{gtin:"00813305015736",product_code:"0813305015736",product:"Organic sliced bread",day:"2026-12-04"}];
+assert.equal(g.observedCandidates(observed,"organic bread").length,1);
+assert.equal(g.observedCandidates(observed,"cheerios").length,0);
+assert.equal(g.observedCandidates(observed,"bread")[0].image_url,null);

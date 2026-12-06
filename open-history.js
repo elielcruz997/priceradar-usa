@@ -109,23 +109,35 @@
    if(!catalog)return;
    for(const p of catalog.items){
      const card=el("article",undefined,"track");
-     if($("catalog-photos").checked&&p.image_url){
-       const image=el("img");image.className="catalog-photo";image.src=p.image_url;image.alt=p.name+" packaging";image.loading="lazy";image.referrerPolicy="no-referrer";image.addEventListener("error",()=>image.remove());card.append(image);
-       const credit=el("a","Photo: Open Food Facts contributors (CC BY-SA)","fine");credit.href=p.product_url;credit.target="_blank";credit.rel="noopener noreferrer";card.append(credit);
-     }
-     card.append(el("h3",p.name),el("p",[p.brand,p.quantity,p.code].filter(Boolean).join(" · "),"fine"));
+     card.append(el("h3",p.name),el("p",[p.brand,p.quantity,p.code,p.observed_day?"Observed "+p.observed_day:""].filter(Boolean).join(" · "),"fine"));
+     if(p.product_url){const source=el("a","View USDA record","fine");source.href=p.product_url;source.target="_blank";source.rel="noopener noreferrer";card.append(source);}
      const pick=el("button","Select barcode","secondary");pick.type="button";pick.addEventListener("click",()=>{reset();$("open-code").value=p.code;$("open-code").focus();$("open-status").textContent="Selected "+p.name+". Click Find price history to check observations.";});card.append(pick);$("catalog-results").append(card);
    }
  }
- $("catalog-photos").addEventListener("change",renderCatalog);
  $("catalog-form").addEventListener("submit",async e=>{
-   e.preventDefault();if(catalogBusy)return;catalogBusy=true;catalog=null;renderCatalog();$("catalog-search").disabled=true;$("catalog-status").textContent="Searching the US product catalog…";
+   e.preventDefault();if(catalogBusy)return;catalogBusy=true;catalog=null;renderCatalog();$("catalog-search").disabled=true;$("catalog-status").textContent="Searching the local USDA product index…";
    try{
      const res=await fetch("/api/grocery-catalog?"+new URLSearchParams({q:$("catalog-query").value.trim()}),{cache:"no-store"});
-     if(!res.ok)throw Error("Catalog temporarily unavailable. Barcode history remains available.");
-     const data=await res.json();if(!Array.isArray(data.items))throw Error("Unexpected catalog response.");
-     catalog=data;$("catalog-status").textContent=data.items.length+" candidate product(s). Select the exact barcode and package size; historical coverage is not guaranteed.";renderCatalog();
+     if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.error||"Catalog temporarily unavailable. Try recent observations instead.");}
+     const data=await res.json();if(!Array.isArray(data.items)||data.license!=="CC0 1.0")throw Error("Unexpected catalog response.");
+     catalog=data;$("catalog-status").textContent=data.items.length+" candidate product(s) from "+data.catalog_count.toLocaleString("en-US")+" indexed US products (USDA "+data.release+"). Select the exact barcode and package size; historical coverage is not guaranteed.";renderCatalog();
    }catch(error){$("catalog-status").textContent=error.message;}finally{catalogBusy=false;$("catalog-search").disabled=false;}
+ });
+ $("catalog-observed").addEventListener("click",async()=>{
+   if(catalogBusy)return;
+   const query=$("catalog-query").value.trim();
+   if(query.length<2||query.length>80){$("catalog-status").textContent="Enter a product name first.";return;}
+   catalogBusy=true;catalog=null;renderCatalog();$("catalog-search").disabled=true;$("catalog-observed").disabled=true;
+   $("catalog-status").textContent="Searching recent contributed observations…";
+   try{
+     const res=await fetch("/api/open-history?sample=1",{cache:"no-store"});
+     if(!res.ok)throw Error("Recent observations unavailable. Try again later.");
+     const data=await res.json();
+     if(!Array.isArray(data.rows)||data.license!=="ODbL 1.0")throw Error("Unexpected Open Prices response.");
+     catalog={items:PriceRadarGrocery.observedCandidates(data.rows,query)};
+     $("catalog-status").textContent=catalog.items.length+" matches within "+data.rows.length+" recent US observations only. Not a full catalog search. Try another name or an exact barcode.";
+     renderCatalog();
+   }catch(error){$("catalog-status").textContent=error.message;}finally{catalogBusy=false;$("catalog-search").disabled=false;$("catalog-observed").disabled=false;}
  });
  const prefill=PriceRadarGrocery.readPrefill(location.hash);
  if(prefill.code){$("open-code").value=prefill.code;$("open-target").value=prefill.target;$("open-status").textContent="Saved barcode and target prefilled. Click Find price history to check historical observations.";history.replaceState(null,"",location.pathname);}
