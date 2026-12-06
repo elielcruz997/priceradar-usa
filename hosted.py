@@ -31,7 +31,7 @@ def application(environ, start_response):
             ("Content-Type", mime), ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
             ("Referrer-Policy", "no-referrer"), ("X-Robots-Tag", "noindex, nofollow"),
-            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"),
+            ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https://pisces.bbystatic.com https://images.bestbuy.com https://i.ebayimg.com https://origin-galleryplus.ebayimg.com; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"),
             *extra,
         ]
         start_response(status, headers)
