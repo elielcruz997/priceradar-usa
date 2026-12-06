@@ -34,7 +34,7 @@
     const s=String(value||"").toLowerCase();
     if(unit==="ram")return [...s.matchAll(/\b(\d+)\s*gb\s*(?:ram|memory|unified memory)\b|\b(?:ram|unified memory|memory)\s*[:=]?\s*(\d+)\s*gb\b/g)].map(m=>Number(m[1]||m[2]));
     if(unit==="storage")return [...s.matchAll(/\b(\d+)\s*(gb|tb)\s*(?:ssd|storage|rom|hdd)\b|\b(?:ssd|storage|rom|hdd)\s*[:=]?\s*(\d+)\s*(gb|tb)\b/g)].map(m=>Number(m[1]||m[3])*((m[2]||m[4])==="tb"?1024:1));
-    return [...s.matchAll(/\b(\d{1,2}(?:\.\d+)?)\s*(?:inch(?:es)?\b|["″])/g)].map(m=>Number(m[1]));
+    return [...s.matchAll(/\b(\d{1,2}(?:\.\d+)?)\s*[-–]?\s*(?:inch(?:es)?\b|["″])/g)].map(m=>Number(m[1]));
   }
   function phoneModel(value){
     const m=String(value||"").toLowerCase().match(/\biphone\s+(\d{1,2})\s*(pro\s+max|pro|max|plus|mini|e\b)?/);
