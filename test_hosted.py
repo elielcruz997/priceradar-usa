@@ -1,7 +1,10 @@
 import base64
 import json
 import os
+import shutil
+import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from hosted import application, app
 
@@ -26,6 +29,26 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(status[0], "200 OK")
         self.assertIn(b"PriceRadar", body)
         self.assertIn("Content-Security-Policy", status[1])
+    def test_v013_home_and_theme_are_private(self):
+        status, body = self.call("/")
+        self.assertIn(b"v0.13", body)
+        self.assertIn(b'aria-pressed="false"', body)
+        self.assertIn(b'src="/theme.js"', body)
+        for path in ("/hosted.css", "/hosted.js", "/theme.js"):
+            self.assertEqual(self.call(path, auth=False)[0][0], "401 Unauthorized")
+            headers, asset = self.call(path)
+            self.assertEqual(headers[0], "200 OK")
+            self.assertTrue(asset)
+            self.assertEqual(headers[1]["Cache-Control"], "no-store")
+        self.assertIn("script-src 'self'", status[1]["Content-Security-Policy"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+    def test_hosted_javascript(self):
+        root = Path(__file__).resolve().parent
+        for path in ("hosted.js", "theme.js"):
+            subprocess.run(["node", "--check", path], cwd=root, check=True)
+        subprocess.run(["node", "--test", "test_theme.js"], cwd=root, check=True)
+
     def test_no_writes(self):
         self.assertTrue(self.call("/api/tracks", method="POST")[0][0].startswith("405"))
     def test_no_shared_watchlist(self):

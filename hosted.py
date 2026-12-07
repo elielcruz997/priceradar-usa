@@ -19,6 +19,7 @@ ASSETS = {
     "/": ("hosted.html", "text/html; charset=utf-8"),
     "/hosted.html": ("hosted.html", "text/html; charset=utf-8"),
     "/hosted.js": ("hosted.js", "text/javascript; charset=utf-8"),
+    "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "/live.css": ("live.css", "text/css; charset=utf-8"),
     "/hosted.css": ("hosted.css", "text/css; charset=utf-8"),
 }

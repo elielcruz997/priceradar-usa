@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Look up US retailer offers, check nearby pickup, and follow supported prices.">
-  <title>Live price search | PriceRadar USA</title>
+  <title>PriceRadar USA | Private beta</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#10382f">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/live.css">
   <link rel="stylesheet" href="/hosted.css">
   <script defer src="/hosted.js"></script>
@@ -12,20 +15,32 @@
 <body>
   <a class="skip" href="#main">Skip to search</a>
   <header class="site-header">
-    <a class="brand" href="/">◉ PriceRadar <strong>USA</strong></a>
+    <a class="brand" href="/" aria-label="PriceRadar USA home">
+      <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 20L30 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="currentColor"/><circle cx="11" cy="25" r="2" fill="currentColor"/></svg>
+      <span>PriceRadar <strong>USA</strong><small>PRIVATE BETA</small></span>
+    </a>
     <nav aria-label="Main navigation">
       <a href="https://elielcruz997.github.io/priceradar-usa/">Sample charts</a>
       <a href="/" aria-current="page">Live search</a>
-      <button type="button" class="secondary" id="theme">Dark mode</button>
+      <button type="button" class="secondary" id="theme" aria-pressed="false">Dark mode</button>
     </nav>
   </header>
   <main id="main">
-    <p class="beta-banner" id="beta-status" role="status">Checking beta configuration…</p>
+    <div class="workspace-line"><span>SHOPPING INTELLIGENCE / US MARKET</span><span class="version">v0.13 · Private beta</span></div>
     <section class="hero" aria-labelledby="page-title">
-      <p class="eyebrow">PRICE CHECK · US DOLLARS</p>
-      <h1 id="page-title">One search. Every supported US price.</h1>
-      <p>Search supported US sources by product name or barcode. Add a ZIP code to check shipping or nearby pickup where supported.</p>
+      <div class="hero-copy">
+        <p class="eyebrow">COMPARE WITH CONFIDENCE</p>
+        <h1 id="page-title">Find the price.<br>See the whole picture.</h1>
+        <p>Compare candidate offers from supported US sources. See item prices, reported shipping and nearby pickup where available — all in one place.</p>
+      </div>
+      <aside class="hero-guide" aria-label="What to know">
+        <p class="eyebrow">BUILT FOR CLARITY</p>
+        <p><strong>01</strong> Match model or barcode</p>
+        <p><strong>02</strong> Check shipping and condition</p>
+        <p><strong>03</strong> Verify with the original source</p>
+      </aside>
       <form id="search-form">
+        <h2>Search US offers</h2>
         <div class="search-fields">
           <label>Product name or GTIN
             <input id="query" name="q" minlength="2" maxlength="100" required placeholder="e.g. Sony WH-1000XM5" autocomplete="off">
@@ -40,6 +55,7 @@
         <p class="fine">Your search and ZIP code are sent to connected retailer APIs. Product photos, when available, load directly from retailer image servers.</p>
       </form>
     </section>
+    <div class="beta-banner"><span class="beta-label">SOURCE STATUS</span><p id="beta-status" role="status">Checking beta configuration…</p></div>
     <section class="panel" aria-labelledby="results-title">
       <div class="section-heading">
         <div><p class="eyebrow">COMPARE</p><h2 id="results-title">Search results</h2></div>
@@ -50,6 +66,7 @@
       <div class="summary-metrics" aria-live="polite"><div><span>Visible offers</span><strong id="metric-count">0</strong></div><div><span>Lowest item price*</span><strong id="metric-item">—</strong></div><div><span>Lowest known total*</span><strong id="metric-total">—</strong></div></div><p class="fine">*Across visible candidates, which may be different variants or conditions. Not a verified same-product savings estimate.</p><p id="filter-note" class="fine" role="status"></p>
       <p class="status" id="search-status" role="status">Search to see offers from connected sources.</p>
       <ul class="source-list" id="sources" aria-label="Retailer connection statuses" hidden></ul>
+      <p class="fine table-hint" hidden>On smaller screens, swipe the table sideways to see every price and action.</p>
       <div class="table-wrap" id="offer-wrap" hidden tabindex="0" role="region" aria-label="Price comparison table">
         <table>
           <thead><tr><th scope="col">Offer</th><th scope="col">Item</th><th scope="col">Shipping</th><th scope="col">Total</th><th scope="col">Check offer</th></tr></thead>
@@ -62,8 +79,8 @@
         <ul id="stores" aria-labelledby="stores-title"></ul>
       </div>
     </section>
-    <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">A licensed history database schema is being prepared. Live retailer history and shared tracking are disabled until storage rights and per-user access are in place. <a href="https://elielcruz997.github.io/priceradar-usa/">Explore the fictional multi-store history charts</a>.</p></section>
-    <footer>PriceRadar USA 0.4 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
+    <section class="panel roadmap"><p class="eyebrow">IN DEVELOPMENT</p><h2>Price history &amp; alerts</h2><p class="muted">A licensed history database schema is being prepared. Live retailer history and shared tracking are disabled until storage rights and per-user access are in place. <a href="https://elielcruz997.github.io/priceradar-usa/">Explore the fictional multi-store history charts</a>.</p></section>
+    <footer>PriceRadar USA v0.13 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
   </main>
 </body>
 </html>

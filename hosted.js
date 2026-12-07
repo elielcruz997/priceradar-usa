@@ -157,6 +157,7 @@ function renderOffers(offers, zip) {
   $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
+  document.querySelector(".table-hint").hidden = !rows.length;
 }
 
 $("search-form").addEventListener("submit", async (event) => {
@@ -206,12 +207,7 @@ $("search-form").addEventListener("submit", async (event) => {
 
 
 for (const id of ["retailer", "match", "sort"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
-function setTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("theme").textContent = dark ? "Light mode" : "Dark mode";
-}
-setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
-$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme !== "dark"));
+window.PriceRadarTheme.bind($("theme"));
 request("/api/status").then(data => {
   $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
