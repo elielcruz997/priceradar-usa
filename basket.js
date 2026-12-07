@@ -69,7 +69,7 @@ function drawDetails(){
   currentLines.forEach((line,i)=>{
     const block=el("div",undefined,"basket-diagnostic");block.append(el("h3",line.query));
     const choices=options(line,$("show-other").checked,$("basket-sort").value);
-    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Accessories, obvious model mismatches and unreported selected specifications are filtered. Try relaxing a specification or changing condition."));
+    if(!choices.length&&!line.error)block.append(el("p","No eligible offers. Accessories, obvious model mismatches, ambiguous variant choices and unreported selected specifications are filtered. Try relaxing a specification or changing condition."));
     for(const [label,subset] of [
       ["Barcode and condition match",choices.filter(c=>c.exact)],
       ["Possible matches — verify model and variant",choices.filter(c=>!c.exact&&c.conditionMatch)],
