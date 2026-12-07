@@ -18,13 +18,20 @@ on:
 permissions:
   contents: read
 jobs:
-  live:
+  verify:
+    name: live (${{ matrix.check }})
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [discovery, exact, catalog, photo]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python smoke_open_prices.py
-      - run: python smoke_grocery_photo.py
+      - if: matrix.check != 'photo'
+        run: python smoke_open_prices.py ${{ matrix.check }}
+      - if: matrix.check == 'photo'
+        run: python smoke_grocery_photo.py
