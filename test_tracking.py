@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -123,7 +124,7 @@ class TrackerTest(unittest.TestCase):
         self.assertTrue(self.tracker.remove(saved["id"]))
         self.assertFalse(self.tracker.remove(saved["id"]))
         self.assertEqual(self.tracker.list(), [])
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM history").fetchone()[0], 0)
         new = self.tracker.add(offer(), 10000)
         self.assertGreater(new["id"], saved["id"])
