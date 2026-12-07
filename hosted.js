@@ -62,13 +62,31 @@ async function request(path, options = {}) {
 }
 
 let storeGeneration = 0;
+let storeTrigger = null;
+
+function closeStores(returnFocus = false) {
+  storeGeneration++;
+  $("store-panel").hidden = true;
+  $("stores").replaceChildren();
+  $("stores-context").textContent = "";
+  status("stores-status", "");
+  if (returnFocus) {
+    if (storeTrigger && storeTrigger.isConnected) storeTrigger.focus();
+    else $("results-title").focus();
+  }
+  storeTrigger = null;
+}
+$("close-stores").addEventListener("click", () => closeStores(true));
 let lastOffers = [], lastZip = "", lastQuery = "";
 
-async function showStores(offer, zip) {
+async function showStores(offer, zip, trigger) {
   const stamp = ++storeGeneration;
+  storeTrigger = trigger;
   $("store-panel").hidden = false;
   $("stores").replaceChildren();
+  $("stores-context").textContent = (offer.title || "Selected offer") + " · ZIP " + zip;
   status("stores-status", "Checking Best Buy pickup availability…");
+  $("stores-title").focus();
   try {
     const { stores = [] } = await request("/api/stores?" + new URLSearchParams({ sku: offer.sku, zip }));
     if (stamp !== storeGeneration) return;
@@ -165,7 +183,9 @@ function renderOffers(offers, zip) {
       group.append(link);
     }
     if (offer.sku && zip && providerKey(offer.provider) === "bestbuy") {
-      group.append(button("Nearby pickup", () => showStores(offer, zip)));
+      const pickupButton = button("Nearby pickup", () => showStores(offer, zip, pickupButton));
+      pickupButton.setAttribute("aria-label", "Nearby pickup for " + (offer.title || "selected offer"));
+      group.append(pickupButton);
     }
 
     if (!group.childElementCount) group.append(el("span", "—"));
@@ -200,6 +220,7 @@ function resetFilters() {
   for (const id of ["retailer", "match", "condition-filter", "max-price"]) $(id).value = "";
   $("known-total").checked = false;
   $("sort").value = "total";
+  closeStores();
   renderOffers(lastOffers, lastZip);
 }
 function formError(message, field) {
@@ -226,8 +247,7 @@ $("search-form").addEventListener("submit", async (event) => {
     formError("Enter a five-digit US ZIP code to look for pickup or shipping.", "zip");
     return;
   }
-  storeGeneration++;
-  $("store-panel").hidden = true;
+  closeStores();
   showSources([]);
   lastOffers = []; lastZip = zip; lastQuery = q;
   renderOffers([], zip);
@@ -265,7 +285,10 @@ $("search-form").addEventListener("submit", async (event) => {
 });
 
 
-for (const id of filterIds) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
+for (const id of filterIds) $(id).addEventListener("change", () => {
+  closeStores();
+  renderOffers(lastOffers, lastZip);
+});
 request("/api/status").then(data => {
   $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });

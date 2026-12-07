@@ -172,3 +172,9 @@ input:not([type=checkbox])::placeholder{color:var(--muted);opacity:1}
 @media(max-width:340px){.site-header .primary-nav a{font-size:10px}}
 /* Keep focused input controls unobscured while a phone keyboard is in use. */
 @media(max-width:650px){body:has(input:focus,textarea:focus,select:focus) .primary-nav{position:static;grid-column:1/-1;box-shadow:none;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px}}
+
+/* Keep the pickup heading and return action usable on narrow screens. */
+#store-panel .section-heading{align-items:center;gap:8px}
+#stores-title{scroll-margin-top:16px}
+#stores-context{margin-top:8px}
+#close-stores{min-height:44px}

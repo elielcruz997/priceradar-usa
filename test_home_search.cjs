@@ -8,16 +8,16 @@ function boot(responses=[]){
   const nodes=new Map(),calls=[];
   let focused="";
   function node(tag,id=""){
-    return {tag,id,children:[],dataset:{},attributes:{},events:{},value:"",checked:false,hidden:false,disabled:false,textContent:"",
+    return {tag,id,children:[],dataset:{},attributes:{},events:{},value:"",checked:false,hidden:false,disabled:false,textContent:"",isConnected:true,
       addEventListener(k,f){this.events[k]=f;},setAttribute(k,v){this.attributes[k]=v;},
       append(...n){this.children.push(...n);},replaceChildren(...n){this.children=n;},
-      get childElementCount(){return this.children.length;},focus(){focused=id;},
+      get childElementCount(){return this.children.length;},focus(){focused=id||this.textContent;},
       querySelector(){return node("summary","filter-summary");},remove(){}};
   }
   function $(id){if(!nodes.has(id))nodes.set(id,node("div",id));return nodes.get(id);}
   $("sort").value="total";
   const document={getElementById:$,createElement:tag=>node(tag),createTextNode:s=>s};
-  async function fetch(url){calls.push(url);if(url==="/api/status")return {ok:true,json:async()=>({demo:true,sources:["demo"]})};const value=responses.shift();if(value instanceof Error)throw value;return {ok:true,json:async()=>value};}
+  async function fetch(url){calls.push(url);if(url==="/api/status")return {ok:true,json:async()=>({demo:true,sources:["demo"]})};const value=await responses.shift();if(value instanceof Error)throw value;return {ok:true,json:async()=>value};}
   vm.runInNewContext(code,{document,fetch,Intl,URL,URLSearchParams,location:{search:""}});
   return {$,calls,focused:()=>focused,submit:()=> $("search-form").events.submit({preventDefault(){}})};
 }
@@ -58,4 +58,45 @@ test("empty results do not reveal empty controls",async()=>{
   const a=boot([{offers:[],sources:[]}]);a.$("query").value="Sample";await a.submit();
   assert.equal(a.$("offer-wrap").hidden,true);assert.equal(a.$("result-summary").hidden,true);
   assert.match(a.$("search-status").textContent,/No offers returned/);
+});
+
+function pickupControl(a) {
+  const row = a.$("offers").children[0];
+  return row.children[4].children[0].children.find(node => node.tag === "button");
+}
+const pickupOffer = offer({provider:"bestbuy", sku:"12345", title:"Sample pickup"});
+test("pickup displays context, moves focus and returns to the offer",async()=>{
+  const a=boot([{offers:[pickupOffer],sources:[]},{stores:[{name:"Sample store",distance:2}]}]);
+  a.$("query").value="Sample";a.$("zip").value="55423";await a.submit();
+  const control=pickupControl(a);
+  await control.events.click();
+  assert.equal(a.focused(),"stores-title");
+  assert.equal(a.$("store-panel").hidden,false);
+  assert.match(a.$("stores-context").textContent,/Sample pickup.*55423/);
+  assert.equal(a.$("stores").children.length,1);
+  a.$("close-stores").events.click();
+  assert.equal(a.$("store-panel").hidden,true);
+  assert.equal(a.focused(),"Nearby pickup");
+  assert.equal(a.calls.length,3);
+});
+test("closing pickup while loading ignores the late response",async()=>{
+  let resolve;
+  const late=new Promise(r=>{resolve=r;});
+  const a=boot([{offers:[pickupOffer],sources:[]},late]);
+  a.$("query").value="Sample";a.$("zip").value="55423";await a.submit();
+  const pending=pickupControl(a).events.click();
+  a.$("close-stores").events.click();
+  resolve({stores:[{name:"Late store"}]});await pending;
+  assert.equal(a.$("store-panel").hidden,true);
+  assert.equal(a.$("stores").children.length,0);
+  assert.equal(a.$("stores-status").textContent,"");
+});
+test("filtering clears the pickup panel and stale results",async()=>{
+  const a=boot([{offers:[pickupOffer],sources:[]},{stores:[{name:"Sample store"}]}]);
+  a.$("query").value="Sample";a.$("zip").value="55423";await a.submit();
+  await pickupControl(a).events.click();
+  a.$("retailer").value="ebay";a.$("retailer").events.change();
+  assert.equal(a.$("store-panel").hidden,true);
+  assert.equal(a.$("stores").children.length,0);
+  assert.equal(a.$("metric-count").textContent,"0");
 });
