@@ -5,6 +5,10 @@ on:
     paths:
       - open_prices.py
       - grocery_catalog.py
+      - grocery_photos.py
+      - test_grocery_photos.py
+      - smoke_grocery_photo.py
+      - usda_catalog.sqlite
       - test_grocery_catalog.py
       - grocery-core.js
       - open-history.js
@@ -23,3 +27,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python smoke_open_prices.py
+      - run: python smoke_grocery_photo.py
