@@ -105,7 +105,7 @@ function renderOffers(offers, zip) {
   const liveFirst = (offer) => providerKey(offer.provider) === "demo" ? 1 : 0;
   const selected = $("retailer").value;
   const exact = $("match").value === "gtin";
-  const gtin = (s) => /^\d{8,14}$/.test(String(s || "")) ? String(s).replace(/^0+/, "") : null;
+  const gtin = (s) => {const v=String(s||"");return /^(?:[0-9]{8}|[0-9]{12,14})$/.test(v)&&!/^0+$/.test(v)&&[...v].reverse().reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10===0?v.padStart(14,"0"):null;};
   const wanted = gtin(lastQuery);
   const condition = $("condition-filter").value;
   const maxInput = $("max-price").value;
@@ -172,7 +172,7 @@ function renderOffers(offers, zip) {
   $("metric-count").textContent = String(order.length);
   $("metric-item").textContent = lowest(order.map(o => o.price_cents).filter(safePrice));
   $("metric-total").textContent = lowest(order.map(sum).filter(safePrice));
-  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : offers.length && !rows.length ? "No candidates match these filters." : "";
+  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
 }
@@ -213,7 +213,8 @@ $("search-form").addEventListener("submit", async (event) => {
       ].filter(Boolean).join(" and ");
       status("search-status", summary + " for “" + q + "”" + (zip ? " near or shipping to " + zip : "") + ".");
     } else {
-      status("search-status", "No offers returned for “" + q + "”. Try an exact model or GTIN, and check the sources listed below.");
+      const failed=sources.some(s=>s.status==="error");
+      status("search-status", failed ? "A connected retailer lookup failed. Check source status below and try later." : "No offers returned for “"+q+"” from connected sources. This does not mean the product is unavailable in grocery stores. Try a product name search and verify barcode and package size.",failed);
     }
   } catch (error) {
     status("search-status", error.message, true);
@@ -235,8 +236,16 @@ request("/api/status").then(data => {
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
 
 // User-initiated lookup from the private watchlist: prefill only, never auto-fetch.
-const savedQuery=new URLSearchParams(location.search).get("q");
+const prefillParams=new URLSearchParams(location.search);
+const savedQuery=prefillParams.get("q");
 if(savedQuery&&/^(?:[0-9]{8}|[0-9]{12,14})$/.test(savedQuery)){
   $("query").value=savedQuery;
-  if(new URLSearchParams(location.search).get("exact")==="1")$("match").value="gtin";
+  if(prefillParams.get("exact")==="1"){
+    $("match").value="gtin";
+    status("search-status","Barcode prefilled. Enter an optional US ZIP and click Find prices. Only offers with a verified matching barcode will be displayed.");
+  }
+}else if(prefillParams.get("candidate")==="1"&&savedQuery&&savedQuery.length>=2&&savedQuery.length<=100&&!/[\x00-\x1f\x7f]/.test(savedQuery)){
+  $("query").value=savedQuery;
+  $("match").value="";
+  status("search-status","Product name prefilled. Click Find prices to review possible matches, not verified identical products. Check package size, quantity and barcode before buying.");
 }
