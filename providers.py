@@ -16,7 +16,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class ProviderError(Exception):
-    pass
+    def __init__(self, message, *, http_status=None):
+        super().__init__(message)
+        self.http_status = http_status
 
 
 class ProviderHTTPError(ProviderError):
