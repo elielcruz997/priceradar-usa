@@ -4,7 +4,7 @@
  const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const svg=(tag,attrs={})=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
- let dataset=null,busy=false,catalog=null,catalogBusy=false;
+ let dataset=null,busy=false,catalog=null,catalogBusy=false,photoBusy=false;
  const storeLabel=r=>r.store+" · "+[r.city,r.zip].filter(Boolean).join(" ")+" · Store "+r.store_id;
  function reset(){
    dataset=null;$("open-result").hidden=true;$("open-discovery").replaceChildren();$("open-chart").replaceChildren();$("open-table").replaceChildren();$("open-match").textContent="";
@@ -111,7 +111,30 @@
      const card=el("article",undefined,"track");
      card.append(el("h3",p.name),el("p",[p.brand,p.quantity,p.code,p.observed_day?"Observed "+p.observed_day:""].filter(Boolean).join(" · "),"fine"));
      if(p.product_url){const source=el("a","View USDA record","fine");source.href=p.product_url;source.target="_blank";source.rel="noopener noreferrer";card.append(source);}
-     const pick=el("button","Select barcode","secondary");pick.type="button";pick.addEventListener("click",()=>{reset();$("open-code").value=p.code;$("open-code").focus();$("open-status").textContent="Selected "+p.name+". Click Find price history to check observations.";});card.append(pick);$("catalog-results").append(card);
+     const links=PriceRadarGrocery.cardLinks(p.code,p.product_url?p.name:"");
+     if(!links)continue;
+     const photo=el("button","Show product photo","secondary");photo.type="button";
+     const photoPanel=el("div",undefined,"catalog-photo-panel");
+     photo.addEventListener("click",async()=>{
+       if(photoBusy){photoPanel.textContent="Another photo request is running.";return;}
+       photoBusy=true;photo.disabled=true;photoPanel.textContent="Checking exact barcode…";
+       try{
+         const res=await fetch("/api/grocery-photo?"+new URLSearchParams({gtin:p.code}),{cache:"no-store"});
+         const data=await res.json();
+         if(!res.ok)throw Error(data.error||"Photo temporarily unavailable.");
+         if(data.gtin!==PriceRadarGrocery.canonical(p.code)||!data.image_url){photoPanel.textContent="No verified packaging photo found for this barcode.";return;}
+         const image=el("img");image.className="catalog-photo";image.alt=p.name+" packaging (check size and label)";image.referrerPolicy="no-referrer";
+         const credit=el("a",data.credit+" · original product page","fine");credit.href=data.source_url;credit.target="_blank";credit.rel="noopener noreferrer";
+         const license=el("a","CC BY-SA 3.0","fine");license.href=data.license_url;license.target="_blank";license.rel="noopener noreferrer";
+         photoPanel.replaceChildren(image,credit,el("span"," · "),license);
+         image.addEventListener("error",()=>{photoPanel.textContent="Photo could not be loaded.";});
+         image.src=data.image_url;
+       }catch(error){photoPanel.textContent=error.message;}finally{photoBusy=false;photo.disabled=false;}
+     });card.append(photo,photoPanel);
+     if(p.observed_day)card.append(el("p","Historical observation recorded "+p.observed_day+" · Open Prices (ODbL)","fine"));
+     const live=el("a","Check current offers","fine");live.href=links.live;card.append(live);
+     const save=el("a","Save a personal target","fine");save.href=links.watch;card.append(save);
+     const pick=el("button","Select barcode for history","secondary");pick.type="button";pick.addEventListener("click",()=>{reset();$("open-code").value=p.code;$("open-code").focus();$("open-status").textContent="Selected "+p.name+". Click Find price history to check observations.";});card.append(pick);$("catalog-results").append(card);
    }
  }
  $("catalog-form").addEventListener("submit",async e=>{
@@ -126,7 +149,7 @@
  $("catalog-observed").addEventListener("click",async()=>{
    if(catalogBusy)return;
    const query=$("catalog-query").value.trim();
-   if(query.length<2||query.length>80){$("catalog-status").textContent="Enter a product name first.";return;}
+   if(query.length===1||query.length>80){$("catalog-status").textContent="Enter at least two characters or leave blank to browse.";return;}
    catalogBusy=true;catalog=null;renderCatalog();$("catalog-search").disabled=true;$("catalog-observed").disabled=true;
    $("catalog-status").textContent="Searching recent contributed observations…";
    try{
@@ -135,7 +158,7 @@
      const data=await res.json();
      if(!Array.isArray(data.rows)||data.license!=="ODbL 1.0")throw Error("Unexpected Open Prices response.");
      catalog={items:PriceRadarGrocery.observedCandidates(data.rows,query)};
-     $("catalog-status").textContent=catalog.items.length+" matches within "+data.rows.length+" recent US observations only. Not a full catalog search. Try another name or an exact barcode.";
+     $("catalog-status").textContent=catalog.items.length+" products with recorded observations among "+data.rows.length+" recent US records. Not current offers or full coverage.";
      renderCatalog();
    }catch(error){$("catalog-status").textContent=error.message;}finally{catalogBusy=false;$("catalog-search").disabled=false;$("catalog-observed").disabled=false;}
  });
