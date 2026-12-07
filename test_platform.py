@@ -151,7 +151,15 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(self.get("GET", "/api/tracks"), (200, {"tracks": []}))
 
     def test_static_entrypoints_serve(self):
-        self.assertIn(b"Price lookup 0.2", self.get("GET", "/")[1])
+        status, page = self.get("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Retailer-facing project demonstration", page)
+        self.assertIn(b"Fictional data", page)
+        self.assertIn(b"connect-src 'none'", page)
+        self.assertIn(b"form-action 'none'", page)
+        self.assertIn(b"Private beta (password required)", page)
+        self.assertNotIn(b"fetch(", page)
+        self.assertNotIn(b"localStorage", page)
         self.assertIn(b"PriceRadar", self.get("GET", "/live.html")[1])
         self.assertEqual(self.get("GET", "/live.js")[0], 200)
 
