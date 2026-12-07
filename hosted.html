@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Look up US retailer offers, check nearby pickup, and follow supported prices.">
-  <meta name="theme-color" content="#00694f"><link rel="manifest" href="/manifest.webmanifest"><title>Live price search | PriceRadar USA</title>
+  <meta name="theme-color" content="#00694f"><script src="/theme.js"></script><link rel="manifest" href="/manifest.webmanifest"><title>Live price search | PriceRadar USA</title>
   <link rel="stylesheet" href="/live.css">
   <link rel="stylesheet" href="/hosted.css">
   <script defer src="/hosted.js"></script>
@@ -12,22 +12,17 @@
 <body>
   <a class="skip" href="#main">Skip to search</a>
   <header class="site-header">
-    <a class="brand" href="/">◉ PriceRadar <strong>USA</strong></a>
-    <nav aria-label="Main navigation">
-      <a href="/history.html">Price history</a>
-      <a href="/" aria-current="page">Live search</a>
-      <a href="/planner.html">Grocery planner</a><a href="/basket.html">Compare basket</a>
-      <a href="/account.html">My account</a>
-      <button type="button" class="secondary" id="theme">Dark mode</button>
-    </nav>
+    <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="40" height="40"><span>PriceRadar <strong>USA</strong><small>PRIVATE BETA · US / USD</small></span></a>
+    <div class="header-tools"><label class="theme-control" for="theme">Appearance<select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+    <nav aria-label="Main navigation"><a href="/" aria-current="page">Live search</a><a href="/history.html">Grocery catalog &amp; history</a><a href="/planner.html">Grocery planner</a><a href="/basket.html">Live basket</a><a href="/account.html">My account</a></nav>
   </header>
-  <main id="main">
+  <main id="main" class="home-main">
     <p class="beta-banner" id="beta-status" role="status">Checking beta configuration…</p>
-    <section class="hero" aria-labelledby="page-title">
-      <p class="eyebrow">SMARTER SHOPPING · UNITED STATES</p>
-      <h1 id="page-title">Find the right product. Compare the real cost.</h1>
+    <section class="hero home-hero" aria-labelledby="page-title"><div class="home-intro"><div>
+      <p class="eyebrow">YOUR SHOPPING COMPANION · UNITED STATES</p>
+      <h1 id="page-title">Find the right product.<br>Compare the real cost.</h1>
       <p>Search supported US sources by product name or barcode. Add a ZIP code to check shipping or nearby pickup where supported.</p>
-      <form id="search-form">
+      </div><aside class="home-guide"><p class="eyebrow">START HERE</p><h2>Shop with more clarity.</h2><p>Search a name for possible matches, or use a barcode to check exact product identity.</p><a href="/history.html">Browse grocery catalog →</a><p class="fine">120,000 indexed US grocery records. Catalog entries are not live offers.</p></aside></div><form id="search-form" class="home-search">
         <div class="search-fields">
           <label>Product name or GTIN
             <input id="query" name="q" minlength="2" maxlength="100" required placeholder="e.g. Sony WH-1000XM5" autocomplete="off">
@@ -38,11 +33,11 @@
           <button type="submit" id="search-button">Find prices</button>
         </div>
         <label class="checkbox"><input type="checkbox" id="pickup"> Only eBay local pickup</label>
-        <p class="fine">For Best Buy pickup, leave this unchecked and use Nearby pickup on a Best Buy result.</p>
+        <p class="fine">For other supported pickup sources, check the options on individual results.</p>
         <p class="fine">Your search and ZIP code are sent to connected retailer APIs. Product photos, when available, load directly from retailer image servers.</p>
       </form>
     </section>
-    <section class="feature-grid" aria-label="Shopping tools"><article><span class="eyebrow">01 · COMPARE</span><h2>Search live prices</h2><p>Check individual offers, condition and known shipping.</p><a href="#search-form">Find a product</a></article><article><span class="eyebrow">02 · PLAN</span><h2>Compare a basket</h2><p>Compare up to five products using names or barcodes and a single delivery ZIP.</p><a href="/basket.html">Build a basket</a></article><article><span class="eyebrow">03 · TRACK</span><h2>Set price targets</h2><p>Keep your personal shopping goals in a private account.</p><a href="/account.html">My watchlist</a></article></section>
+    <section class="tool-section" aria-labelledby="tools-title"><div class="section-heading"><div><p class="eyebrow">YOUR SHOPPING TOOLS</p><h2 id="tools-title">Choose what you want to do.</h2></div><span class="tag">US prices · USD</span></div><div class="feature-grid home-tools"><article><span class="tool-number">01</span><h2>Live basket</h2><p>Compare up to five products and known delivered totals from available sources.</p><a href="/basket.html">Build a live basket →</a></article><article><span class="tool-number">02</span><h2>Grocery planner</h2><p>Enter confirmed store quotes, compare unit costs and plan a shopping trip.</p><a href="/planner.html">Plan groceries →</a></article><article><span class="tool-number">03</span><h2>Grocery catalog &amp; history</h2><p>Find grocery barcodes and explore separately sourced historical observations.</p><a href="/history.html">Explore history →</a></article><article><span class="tool-number">04</span><h2>My watchlist</h2><p>Save personal price targets in your private account. Automatic alerts are not active.</p><a href="/account.html">Open dashboard →</a></article></div></section>
     <section class="panel" aria-labelledby="results-title">
       <div class="section-heading">
         <div><p class="eyebrow">COMPARE</p><h2 id="results-title">Search results</h2></div>
@@ -66,7 +61,7 @@
       </div>
     </section>
     <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">Save personal price targets in <a href="/account.html">My account</a>. Restricted retailer history and automatic monitoring remain disabled. Explore separately licensed Open Prices grocery observations. <a href="/history.html">Explore open grocery price history</a>.</p></section>
-    <footer>PriceRadar USA 0.12 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
+    <footer>PriceRadar USA 0.13 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
   </main>
 </body>
 </html>

@@ -225,12 +225,6 @@ $("search-form").addEventListener("submit", async (event) => {
 
 
 for (const id of ["retailer", "match", "sort", "condition-filter", "max-price", "known-total"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
-function setTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("theme").textContent = dark ? "Light mode" : "Dark mode";
-}
-setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
-$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme !== "dark"));
 request("/api/status").then(data => {
   $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
