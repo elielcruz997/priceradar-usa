@@ -21,3 +21,13 @@ assert.equal(P.estimate([{...rows[0],label:""}]).stores[0].total,null);
 assert.deepEqual(P.prefill("#gtin=0813305015736&label=Bread&quantity=12+oz",G.canonical),{code:"00813305015736",label:"Bread",quantity:"12 oz"});
 assert.equal(P.prefill("#gtin=00000000",G.canonical),null);
 console.log("Planner tests passed");
+// Boundary cases: equal totals, free quotes, unit conversion and unconfirmed inputs.
+assert.equal(P.estimate([]).cheapest,null);
+assert.equal(P.estimate([{label:"Rice",count:"1",prices:["0","0"],confirmed:[true,true]}]).cheapest,"tie");
+assert.equal(P.estimate([{label:"Rice",count:"2",prices:["3.50","3.00"],confirmed:[false,true]}]).stores[0].total,null);
+assert.ok(Math.abs(P.unitPrice(100,"1 lb",true,"oz").cents-6.25)<1e-8);
+assert.ok(Math.abs(P.unitPrice(100,"1 l",true,"oz").cents-2.95735295625)<1e-8);
+assert.equal(P.unitPrice(null,"12 oz",true,"oz"),null);
+assert.equal(P.unitPrice(100,"2 x 12 oz",true,"oz"),null);
+assert.equal(P.measure("1 kg").dimension,"mass");
+assert.equal(P.measure("1 l").dimension,"volume");
