@@ -19,6 +19,12 @@ class ProviderError(Exception):
     pass
 
 
+class ProviderHTTPError(ProviderError):
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.status = status
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -39,10 +45,10 @@ def request_json(url, *, headers=None, form=None, timeout=7):
         data = json.loads(body)
     except HTTPError as exc:
         if exc.code in (401, 403):
-            raise ProviderError("Retailer denied access. Check the key and API permissions.") from None
+            raise ProviderHTTPError("Retailer denied access. Check the key and API permissions.", exc.code) from None
         if exc.code == 429:
-            raise ProviderError("Retailer rate limit reached. Try again later.") from None
-        raise ProviderError("Retailer could not complete this request.") from None
+            raise ProviderHTTPError("Retailer rate limit reached. Try again later.", exc.code) from None
+        raise ProviderHTTPError("Retailer could not complete this request.", exc.code) from None
     except (OSError, ValueError, RecursionError):
         raise ProviderError("Retailer did not return usable data. Try again later.") from None
     if not isinstance(data, dict):
