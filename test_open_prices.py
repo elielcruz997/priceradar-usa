@@ -74,3 +74,18 @@ class OpenPriceTests(unittest.TestCase):
         self.assertIn("012345600012",query["product_code__in"][0].split(","))
         self.assertEqual(query["currency"],["USD"])
         self.assertEqual(query["size"],["50"])
+
+    def test_recent_rest_lookup_filters_us_and_uses_no_barcode(self):
+        row=self.row()["row"]
+        row["location"]={"id":55,"type":"OSM","osm_address_country_code":"us"}
+        ca={**row,"id":2,"location":{**row["location"],"osm_address_country_code":"ca"}}
+        with patch("open_prices.reserve"),patch("open_prices.request_json",return_value={"items":[row,ca],"total":200}) as fetch:
+            result=open_prices.lookup()
+            self.assertEqual(len(result["rows"]),1)
+            self.assertTrue(result["partial"])
+            url=fetch.call_args.args[0]
+            self.assertEqual(urlsplit(url).hostname,"prices.openfoodfacts.org")
+            q=parse_qs(urlsplit(url).query)
+            self.assertEqual(q["currency"],["USD"])
+            self.assertEqual(q["size"],["50"])
+            self.assertNotIn("product_code__in",q)
