@@ -5,7 +5,7 @@ from open_prices import canonical
 
 RELEASE="2026-04-30"
 SOURCE="https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-04-30.zip"
-LIMIT=60000
+LIMIT=120000
 # Prioritize common shopping categories, then deterministically sample other GTINs.
 COMMON=re.compile(r"\b(cheerios|milk|bread|rice|pasta|peanut butter|eggs|yogurt|coffee|oatmeal|cheese|juice|cereal|beans|chicken|soup|crackers|tortilla|butter|flour|sugar|tuna|water|applesauce)\b",re.I)
 
@@ -49,11 +49,11 @@ def build(archive,out):
         db.execute("INSERT INTO product_search(product_search) VALUES('rebuild')")
         db.execute("CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT)")
         count=db.execute("SELECT count(*) FROM products").fetchone()[0]
-        if count<10000:raise ValueError("Too few real US records")
+        if count<120000:raise ValueError("Too few real US records")
         db.executemany("INSERT INTO metadata VALUES (?,?)",[("release",RELEASE),("source",SOURCE),("license","CC0 1.0"),("count",str(count))])
         db.execute("DROP TABLE staging");db.execute("DROP TABLE candidates");db.commit();db.execute("VACUUM")
         if db.execute("PRAGMA integrity_check").fetchone()[0]!="ok":raise ValueError("Index integrity failure")
-    if out.stat().st_size>25000000:raise ValueError("Index exceeds 25 MB cap")
+    if out.stat().st_size>40000000:raise ValueError("Index exceeds 40 MB cap")
     print("USDA official download index:",count,"US products;",out.stat().st_size,"bytes; release",RELEASE,flush=True)
 
 if __name__=="__main__":
