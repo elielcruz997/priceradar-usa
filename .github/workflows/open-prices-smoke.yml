@@ -1,10 +1,20 @@
 name: Open Prices live verification
 on:
   push:
-    branches: [v0.12-grocery-planner]
+    branches: [v0.12-grocery-planner, v0.13-private-design]
   pull_request:
     branches: [v0.3-hosted-beta]
     paths:
+      - hosted.html
+      - hosted.css
+      - hosted.js
+      - theme.js
+      - history.html
+      - planner.html
+      - basket.html
+      - account.html
+      - test_design.py
+      - test_theme.cjs
       - planner.js
       - planner-core.js
       - test_planner.cjs
