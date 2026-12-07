@@ -1,30 +1,29 @@
-"""Opt-in live smoke test. Never run from routine unittest discovery."""
-from time import sleep
+"""Independent live checks; a known real barcode does not depend on sample discovery."""
+import sys
 import open_prices
 import grocery_catalog
 
-def main():
-    sample = open_prices.lookup()
-    rows = sample["rows"]
-    if not rows:
-        raise SystemExit("FAIL: no eligible real US packaged-product observations")
-    first = rows[0]
-    print("US/USD observations:", len(rows), "partial:", sample["partial"], flush=True)
-    print("Example:", first["product_code"], first["day"], first["cents"], "USD cents", flush=True)
-    sleep(3.1)
-    exact = open_prices.lookup(first["product_code"])
-    if not exact["rows"] or not all(r["gtin"] == first["gtin"] for r in exact["rows"]):
-        raise SystemExit("FAIL: exact GTIN lookup returned no matching records")
-    print("PASS: live exact GTIN lookup returned", len(exact["rows"]), "US observations", flush=True)
-    catalog=grocery_catalog.search("Cheerios")
-    if catalog["catalog_count"]<10000 or not catalog["items"]:
-        raise SystemExit("FAIL: missing real USDA catalog data")
-    print("PASS: local USDA name search returned",len(catalog["items"]),"candidates from",catalog["catalog_count"],"US products; release",catalog["release"],flush=True)
-    for query in ("milk","peanut butter","bread"):
-        matches=grocery_catalog.search(query)["items"]
-        if not matches:
-            raise SystemExit("FAIL: missing catalog results for "+query)
-        print("PASS:",query,len(matches),"candidates",flush=True)
+def main(mode):
+    if mode=="discovery":
+        sample=open_prices.lookup()
+        if not sample["rows"]:raise SystemExit("FAIL: no eligible real US packaged-product observations")
+        print("PASS: recent US/USD observations",len(sample["rows"]),"partial:",sample["partial"],flush=True)
+    elif mode=="exact":
+        code="0813305015736"
+        result=open_prices.lookup(code)
+        if not result["rows"] or not all(r["gtin"]==open_prices.canonical(code) for r in result["rows"]):
+            raise SystemExit("FAIL: exact GTIN lookup returned no matching records")
+        print("PASS: exact live US GTIN lookup",len(result["rows"]),"observations",flush=True)
+    elif mode=="catalog":
+        catalog=grocery_catalog.search("Cheerios")
+        if catalog["catalog_count"]<120000 or not catalog["items"]:
+            raise SystemExit("FAIL: expanded USDA catalog missing")
+        print("PASS: local USDA name search",catalog["catalog_count"],"US products",flush=True)
+        for query in ("milk","peanut butter","bread"):
+            matches=grocery_catalog.search(query)["items"]
+            if not matches:raise SystemExit("FAIL: no results for "+query)
+            print("PASS:",query,len(matches),"candidates",flush=True)
+    else:raise SystemExit("Specify discovery, exact or catalog")
 
-if __name__ == "__main__":
-    main()
+if __name__=="__main__":
+    main(sys.argv[1])
