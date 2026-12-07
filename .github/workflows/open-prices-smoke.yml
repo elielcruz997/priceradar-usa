@@ -1,5 +1,7 @@
 name: Open Prices live verification
 on:
+  push:
+    branches: [v0.12-grocery-planner]
   pull_request:
     branches: [v0.3-hosted-beta]
     paths:
