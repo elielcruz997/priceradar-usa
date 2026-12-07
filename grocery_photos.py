@@ -3,7 +3,7 @@ import re
 from threading import Lock
 from time import monotonic
 from urllib.parse import urlencode,urlsplit
-from providers import ProviderError,request_json,safe_url
+from providers import ProviderError,ProviderHTTPError,request_json,safe_url
 from open_prices import canonical
 
 BASE="https://world.openfoodfacts.org/api/v3/product/"
@@ -63,6 +63,12 @@ def lookup(code):
     reserve()
     try:
         return normalize(request_json(url,headers=HEADERS,timeout=12),code)
+    except ProviderHTTPError as exc:
+        print("Open Food Facts photo API HTTP status:",exc.status,flush=True)
+        if exc.status == 404:
+            return normalize({},code)
+        with _lock:_blocked=monotonic()+(3600 if exc.status in (401,403,429) else 60)
+        raise PhotoUnavailable("Photo service unavailable. Search and history remain available.") from None
     except ProviderError as exc:
         # Never retry automatically or use alternate hosts to circumvent access limits.
         with _lock:_blocked=monotonic()+(3600 if "denied access" in str(exc) or "rate limit" in str(exc) else 60)
