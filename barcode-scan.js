@@ -33,8 +33,8 @@
         try{
           const values=await detector.detect(video);
           if(stamp!==epoch)return;
-          const found=values.find(v=>root.PriceRadarBasket.gtin(v.rawValue));
-          if(found){input.value=found.rawValue;stop();input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();document.getElementById("basket-status").textContent="Barcode scanned. Check the number and compare totals.";return;}
+          const found=values.find(v=>(root.PriceRadarBasket?.gtin||root.PriceRadarGrocery?.canonical)?.(v.rawValue));
+          if(found){input.value=found.rawValue;stop();input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();const status=document.getElementById("basket-status")||document.getElementById("planner-scan-status");if(status)status.textContent="Barcode scanned. Check the product and package size.";return;}
           timer=setTimeout(scan,250);
         }catch{if(stamp===epoch){stop();panel.hidden=false;note.textContent="Camera scan failed. Enter the UPC manually.";}}
       }

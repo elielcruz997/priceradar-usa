@@ -21,6 +21,9 @@ app = App(configured(ROOT, demo=DEMO), None, 300)
 ASSETS = {
     "/": ("hosted.html", "text/html; charset=utf-8"),
     "/hosted.html": ("hosted.html", "text/html; charset=utf-8"),
+    "/planner.html": ("planner.html", "text/html; charset=utf-8"),
+    "/planner.js": ("planner.js", "text/javascript; charset=utf-8"),
+    "/planner-core.js": ("planner-core.js", "text/javascript; charset=utf-8"),
     "/basket.html": ("basket.html", "text/html; charset=utf-8"),
     "/barcode-scan.js": ("barcode-scan.js", "text/javascript; charset=utf-8"),
     "/basket.js": ("basket.js", "text/javascript; charset=utf-8"),

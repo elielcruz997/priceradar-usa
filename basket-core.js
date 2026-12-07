@@ -100,9 +100,13 @@
     }
     return true;
   }
+  function ambiguousVariant(title){
+    const t=String(title||"").toLowerCase();
+    return /\b(?:choose|select|pick)\s+(?:your\s+)?(?:size|capacity|variant|color|colour|quantity)\b|\b(?:assorted|random)\s+(?:flavo[u]?rs?|sizes?|colors?|colours?)\b|\b\d+(?:\.\d+)?\s*(?:gb|tb|fl\s*oz|oz|lb|kg|g|ml|l|ct)?\s*(?:\/|\bor\b)\s*\d+(?:\.\d+)?\s*(?:gb|tb|fl\s*oz|oz|lb|kg|g|ml|l|ct)\b/.test(t);
+  }
   function classify(line,o,includeOther=false){
     if(!o||!["ebay","bestbuy","authorized","demo"].includes(o.provider)||o.available===false||!validPrice(o.price_cents))return null;
-    if(!matchesFilters(line,o))return null;
+    if(ambiguousVariant(o.title)||!matchesFilters(line,o))return null;
     const requested=gtin(line.gtin), reported=gtin(o.gtin), c=condition(o.condition);
     if(requested&&reported&&requested!==reported)return null;
     if(c==="parts")return null;
@@ -147,7 +151,7 @@
     const unknownShipping=picked.filter(c=>!validPrice(c.offer.shipping_cents)).length;
     return {count:picked.length,itemSubtotal,knownShipping,unknownShipping,total:picked.length===count&&count>0&&!unknownShipping?itemSubtotal+knownShipping:null};
   }
-  const api={gtin,condition,compare,options,relevance,selectionTotals,category,accessory,carrier,matchesFilters};
+  const api={gtin,condition,compare,options,relevance,selectionTotals,category,accessory,carrier,matchesFilters,ambiguousVariant};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.PriceRadarBasket=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

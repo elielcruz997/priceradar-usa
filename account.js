@@ -27,11 +27,15 @@ async function api(path, method="GET", body, authenticated=false) {
   return text?JSON.parse(text):null;
 }
 function clearSession() {
-  generation++; token=""; items=[]; $("dash-count").textContent="0"; $("watch-list").replaceChildren(); $("watch-panel").hidden=true; $("auth-panel").hidden=false;
+  generation++; token=""; items=[]; $("dash-count").textContent="0"; $("watch-filter").value="";$("watch-sort").value="saved"; $("watch-list").replaceChildren(); $("watch-panel").hidden=true; $("auth-panel").hidden=false;
 }
 function render() {
   $("dash-count").textContent=String(items.length);
-  const nodes=items.map(item=>{
+  const q=$("watch-filter").value.trim().toLowerCase(),sort=$("watch-sort").value;
+  const visible=items.filter(i=>!q||String(i.label).toLowerCase().includes(q)||String(i.gtin).includes(q));
+  if(sort==="name")visible.sort((a,b)=>a.label.localeCompare(b.label));
+  if(sort==="low"||sort==="high")visible.sort((a,b)=>(sort==="low"?1:-1)*(a.target_cents-b.target_cents)||a.slot-b.slot);
+  const nodes=visible.map(item=>{
     const row=document.createElement("article"); row.className="track";
     const title=document.createElement("h3"); title.textContent=item.label;
     const desc=document.createElement("p"); desc.textContent=item.gtin+" · "+item.condition+" · Target "+money(item.target_cents);
@@ -41,17 +45,20 @@ function render() {
       try{await api("/rest/v1/priceradar_watchlist?slot=eq."+encodeURIComponent(item.slot),"DELETE",undefined,true);await load();}
       catch(e){status("watch-status",e.message);}finally{busy=false;remove.disabled=false;}
     });
-    const search=document.createElement("a"); search.href="/?q="+encodeURIComponent(item.gtin);search.textContent="Look up current prices";
+    const search=document.createElement("a"); search.href="/?"+new URLSearchParams({q:item.gtin,exact:"1"});search.textContent="Look up current prices";
     const actions=document.createElement("div");actions.className="dashboard-actions";actions.append(search);
     if(item.condition==="new"){
       const historyLink=document.createElement("a");historyLink.href="/history.html#"+new URLSearchParams({gtin:item.gtin,target:(item.target_cents/100).toFixed(2)});historyLink.textContent="Check grocery price history";actions.append(historyLink);
+      const plan=document.createElement("a");plan.href="/planner.html#"+new URLSearchParams({gtin:item.gtin,label:item.label});plan.textContent="Plan grocery costs";actions.append(plan);
     }
     actions.append(remove);
     row.append(title,desc,actions); return row;
   });
   $("watch-list").replaceChildren(...nodes);
-  status("watch-status",items.length+" / 100 saved targets. Monitoring is not enabled.");
+  status("watch-status",visible.length+" shown · "+items.length+" / 100 saved targets. Monitoring is not enabled.");
 }
+$("watch-filter").addEventListener("input",()=>{if(token)render();});
+$("watch-sort").addEventListener("change",()=>{if(token)render();});
 async function load(){
   const stamp=generation;
   const next=await api("/rest/v1/priceradar_watchlist?select=slot,gtin,label,condition,target_cents&order=slot.asc&limit=100","GET",undefined,true);
