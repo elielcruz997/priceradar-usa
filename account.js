@@ -70,7 +70,7 @@ async function authenticate(){
     const data=await api(endpoint,"POST",body);
     if(!data?.access_token)throw Error("No session issued. Confirm your email and retry.");
     token=data.access_token; generation++; $("auth-panel").hidden=true;$("watch-panel").hidden=false;
-    status("account-status","Signed in. Your session is kept in this tab only.");
+    status("account-status",draft?"Signed in. Review the prefilled barcode and label, enter your target, then save.":"Signed in. Your session is kept in this tab only.");
     await load();
   }catch(e){status("account-status",e.message);}finally{busy=false;$("signin").disabled=false;}
 }
@@ -98,7 +98,12 @@ $("watch-form").addEventListener("submit",async e=>{
   }catch(error){status("watch-status",error.message);}finally{busy=false;$("save").disabled=false;}
 });
 // Never retain tokens delivered in a confirmation redirect or persist sessions.
+const draft=PriceRadarGrocery.watchPrefill(location.hash);
 if(location.hash)history.replaceState(null,"",location.pathname);
+if(draft){
+  $("gtin").value=draft.gtin;$("label").value=draft.label;$("condition").value="new";
+  // No automatic save. User signs in and enters a personal target.
+}
 (async()=>{
   try{
     const res=await fetch("/api/account-config",{cache:"no-store"});
