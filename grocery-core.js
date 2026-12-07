@@ -34,7 +34,8 @@
   }
   function cardLinks(code,label){
     if(!canonical(code))return null;
-    return {live:"/?"+new URLSearchParams({q:code,exact:"1"}),watch:"/account.html#"+new URLSearchParams({gtin:code,label:String(label||"").slice(0,120)})};
+    const name=String(label||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100);
+    return {live:"/?"+new URLSearchParams({q:code,exact:"1"}),candidate:name.length>=2?"/?"+new URLSearchParams({q:name,candidate:"1"}):null,watch:"/account.html#"+new URLSearchParams({gtin:code,label:String(label||"").slice(0,120)})};
   }
   function watchPrefill(hash){
     const p=new URLSearchParams(hash.replace(/^#/,"")),code=p.get("gtin");

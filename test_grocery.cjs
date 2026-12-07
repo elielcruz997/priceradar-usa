@@ -20,3 +20,6 @@ assert.deepEqual(g.watchPrefill("#gtin=0813305015736&label=Bread"),{gtin:"008133
 assert.equal(g.watchPrefill("#gtin=00000000&label=Bad"),null);
 assert.equal(g.cardLinks("invalid","Bread"),null);
 assert.equal(g.observedCandidates(observed,"").length,1);
+
+assert.equal(g.cardLinks("0813305015736","Bread & butter").candidate,"/?q=Bread+%26+butter&candidate=1");
+assert.equal(g.cardLinks("0813305015736","").candidate,null);
