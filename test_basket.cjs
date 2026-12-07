@@ -90,3 +90,11 @@ assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{ram:"16
 assert.equal(matchesFilters({query:"MacBook",category:"laptops",filters:{storage:"512"}},{title:"MacBook Air M4"}),false);
 assert.equal(matchesFilters({query:"iPhone",category:"phones",filters:{screen:"6.7"}},{title:'iPhone 6.9" 256GB'}),false);
 console.log("Basket tests passed");
+
+const {ambiguousVariant}=require("./basket-core.js");
+assert.equal(ambiguousVariant("iPhone 16 Pro Max 256GB / 512GB"),true);
+assert.equal(ambiguousVariant("Cereal 12 oz or 16 oz"),true);
+assert.equal(ambiguousVariant("Choose your size cereal"),true);
+assert.equal(ambiguousVariant("Cereal 12 oz"),false);
+assert.equal(options({query:"iPhone",gtin:code,condition:"new",offers:[offer("ebay",code,100,0,{title:"iPhone 256GB / 512GB"})]}).length,0);
+assert.equal(compare([{gtin:code,condition:"new",offers:[offer("ebay",code,100,0,{title:"Cereal 12 oz or 16 oz"})]}]).rows.length,0);
