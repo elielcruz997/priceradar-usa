@@ -1,4 +1,4 @@
-"""Read-only, separate ODbL Open Prices data from the public dataset viewer.
+"""Read-only, separate ODbL Open Prices data from the official REST API.
 
 Never merge these observations with closed retailer data or treat them as offers.
 """
@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone, timedelta
 from threading import Lock
 from time import monotonic
 from urllib.parse import urlencode
-from providers import ProviderError, cents, is_gtin, request_json, text
+from providers import ProviderError, cents, is_gtin, request_json, text, ProviderHTTPError
 
 DATASET = "openfoodfacts/open-prices"
 SOURCE = "https://huggingface.co/datasets/openfoodfacts/open-prices"
@@ -86,7 +86,7 @@ def normalize(data, code=None, today=None):
             "upstream_count":total if type(total) is int and total>=0 else None}
 
 API = "https://prices.openfoodfacts.org/api/v1/prices"
-HEADERS = {"User-Agent":"PriceRadarUSA/0.9 private beta (https://github.com/elielcruz997/priceradar-usa)"}
+HEADERS = {"User-Agent":"PriceRadarUSA/0.11 private beta (https://github.com/elielcruz997/priceradar-usa)"}
 
 def exact_url(code, endpoint=API):
     gtin = canonical(code)
@@ -94,7 +94,11 @@ def exact_url(code, endpoint=API):
     return endpoint + "?" + urlencode({"product_code__in":",".join(forms),"currency":"USD",
         "type":"PRODUCT","duplicate_of__isnull":"true","order_by":"-date","size":50,"page":1})
 
-def normalize_api(data, code):
+def recent_url():
+    return API + "?" + urlencode({"currency":"USD","type":"PRODUCT",
+        "duplicate_of__isnull":"true","order_by":"-date","size":50,"page":1})
+
+def normalize_api(data, code=None):
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         raise ProviderError("Open Prices returned an unexpected API response.")
     rows = []
@@ -114,7 +118,11 @@ def normalize_api(data, code):
     return normalize({"rows":rows,"num_rows_total":total,"partial":type(total) is not int or total>len(data["items"])},code)
 
 def lookup(code=None):
-    url = exact_url(code) if code else lookup_url(None)
+    url = exact_url(code) if code else recent_url()
     reserve()
-    data = request_json(url,timeout=25,headers=HEADERS)
-    return normalize_api(data,code) if code else normalize(data)
+    try:
+        data = request_json(url,timeout=25,headers=HEADERS)
+    except ProviderHTTPError as exc:
+        print("Open Prices REST API HTTP status:",exc.status,flush=True)
+        raise
+    return normalize_api(data,code)

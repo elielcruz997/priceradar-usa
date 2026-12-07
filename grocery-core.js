@@ -25,13 +25,22 @@
   function observedCandidates(rows,query){
     const words=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const seen=new Set(),items=[];
-    for(const r of rows){
+    for(const r of rows.slice().sort((a,b)=>String(b.day).localeCompare(String(a.day)))){
       if(!canonical(r.product_code)||!r.product||seen.has(r.gtin)||!words.every(w=>r.product.toLowerCase().includes(w)))continue;
       seen.add(r.gtin);items.push({gtin:r.gtin,code:r.product_code,name:r.product,brand:"",quantity:"",image_url:null,observed_day:r.day});
       if(items.length>=20)break;
     }
     return items;
   }
-  const api={canonical,zipMatch,compare,readPrefill,observedCandidates};
+  function cardLinks(code,label){
+    if(!canonical(code))return null;
+    return {live:"/?"+new URLSearchParams({q:code,exact:"1"}),watch:"/account.html#"+new URLSearchParams({gtin:code,label:String(label||"").slice(0,120)})};
+  }
+  function watchPrefill(hash){
+    const p=new URLSearchParams(hash.replace(/^#/,"")),code=p.get("gtin");
+    if(!canonical(code))return null;
+    return {gtin:canonical(code),label:(p.get("label")||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120)};
+  }
+  const api={canonical,zipMatch,compare,readPrefill,observedCandidates,cardLinks,watchPrefill};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.PriceRadarGrocery=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

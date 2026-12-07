@@ -14,3 +14,9 @@ const observed=[{gtin:"00813305015736",product_code:"0813305015736",product:"Org
 assert.equal(g.observedCandidates(observed,"organic bread").length,1);
 assert.equal(g.observedCandidates(observed,"cheerios").length,0);
 assert.equal(g.observedCandidates(observed,"bread")[0].image_url,null);
+
+assert.equal(g.cardLinks("0813305015736","Bread").live,"/?q=0813305015736&exact=1");
+assert.deepEqual(g.watchPrefill("#gtin=0813305015736&label=Bread"),{gtin:"00813305015736",label:"Bread"});
+assert.equal(g.watchPrefill("#gtin=00000000&label=Bad"),null);
+assert.equal(g.cardLinks("invalid","Bread"),null);
+assert.equal(g.observedCandidates(observed,"").length,1);

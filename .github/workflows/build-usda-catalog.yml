@@ -1,7 +1,7 @@
 name: Build USDA catalog snapshot
 on:
   push:
-    branches: [v0.10.1-catalog-reliability]
+    branches: [v0.11-shopping-discovery]
     paths:
       - build_usda_catalog.py
       - .github/workflows/build-usda-catalog.yml
@@ -21,10 +21,14 @@ jobs:
       - name: Fetch official USDA release (bounded)
         run: curl --fail --location --proto '=https' --max-time 180 --max-filesize 500000000 -o /tmp/usda.zip https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-04-30.zip
       - run: python build_usda_catalog.py /tmp/usda.zip usda_catalog.sqlite
+      - name: Verify expanded catalog and regression tests
+        run: |
+          python -m unittest discover -v
+          python -c "import grocery_catalog as g; d=g.search('Cheerios'); assert d['catalog_count']>=120000 and d['items']; print(d['catalog_count'], 'indexed products')"
       - name: Commit only validated public-domain index
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add --force usda_catalog.sqlite
           git commit -m "Add validated USDA CC0 US catalog snapshot"
-          git push origin HEAD:refs/heads/v0.10.1-catalog-reliability
+          git push origin HEAD:refs/heads/v0.11-shopping-discovery
