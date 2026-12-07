@@ -29,3 +29,8 @@ class GroceryPhotoTests(unittest.TestCase):
             self.assertEqual(c.call("/api/grocery-photo","gtin=0813305015736")[0][0],"429 Too Many Requests")
         with patch("grocery_photos.reserve"),patch("grocery_photos.request_json",side_effect=ProviderError("Retailer rate limit reached.")),patch("grocery_photos._blocked",-100.):
             with self.assertRaises(PhotoUnavailable):lookup("0813305015736")
+
+    def test_missing_product_is_not_an_outage(self):
+        from providers import ProviderHTTPError
+        with patch("grocery_photos.reserve"),patch("grocery_photos.request_json",side_effect=ProviderHTTPError("Not found",404)):
+            self.assertIsNone(lookup("0813305015736")["image_url"])
