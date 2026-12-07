@@ -3,6 +3,10 @@ on:
   pull_request:
     branches: [v0.3-hosted-beta]
     paths:
+      - planner.js
+      - planner-core.js
+      - test_planner.cjs
+      - test_basket_hosted.py
       - open_prices.py
       - grocery_catalog.py
       - grocery_photos.py
