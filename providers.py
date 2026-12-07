@@ -83,6 +83,17 @@ def is_gtin(value):
                for i, digit in enumerate(reversed(value))) % 10 == 0
 
 
+def ebay_search_gtin(value):
+    """Use equivalent conventional UPC-A/EAN-13 for zero-padded GTINs."""
+    if not is_gtin(value) or not value.strip("0"):
+        return value
+    if len(value) in (13,14) and value[:-12] == "0" * (len(value)-12):
+        return value[-12:]
+    if len(value) == 14 and value.startswith("0"):
+        return value[1:]
+    return value
+
+
 def text(value, limit=200):
     return value.strip()[:limit] if isinstance(value, str) else ""
 
@@ -252,7 +263,7 @@ class Ebay:
             return self.token
 
     def search(self, query, zip_code, pickup):
-        params = {"gtin" if is_gtin(query) else "q": query, "limit": 40}
+        params = {"gtin" if is_gtin(query) else "q": ebay_search_gtin(query) if is_gtin(query) else query, "limit": 40}
         filters = ["buyingOptions:{FIXED_PRICE}", "itemLocationCountry:US"]
         headers = {"Authorization": "Bearer " + self.access_token(),
                    "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"}
