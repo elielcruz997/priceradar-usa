@@ -236,4 +236,7 @@ request("/api/status").then(data => {
 
 // User-initiated lookup from the private watchlist: prefill only, never auto-fetch.
 const savedQuery=new URLSearchParams(location.search).get("q");
-if(savedQuery&&/^(?:[0-9]{8}|[0-9]{12,14})$/.test(savedQuery))$("query").value=savedQuery;
+if(savedQuery&&/^(?:[0-9]{8}|[0-9]{12,14})$/.test(savedQuery)){
+  $("query").value=savedQuery;
+  if(new URLSearchParams(location.search).get("exact")==="1")$("match").value="gtin";
+}
