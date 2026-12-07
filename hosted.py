@@ -12,6 +12,7 @@ from providers import ProviderError, configured
 from server import App
 import open_prices
 import grocery_catalog
+import grocery_photos
 
 ROOT = Path(__file__).resolve().parent
 DEMO = os.getenv("PRICERADAR_DEMO", "1") == "1"
@@ -87,7 +88,7 @@ def application(environ, start_response):
         return respond("200 OK", config)
     if path == "/api/status":
         return respond("200 OK", {"demo": DEMO, "sources": sorted(app.providers)})
-    if path not in ("/api/search", "/api/stores", "/api/open-history", "/api/grocery-catalog"):
+    if path not in ("/api/search", "/api/stores", "/api/open-history", "/api/grocery-catalog", "/api/grocery-photo"):
         return respond("404 Not Found", {"error": "Not found."})
     if method != "GET":
         return respond("405 Method Not Allowed", {"error": "Use GET."})
@@ -103,6 +104,10 @@ def application(environ, start_response):
             if len(values) != 1:
                 raise ValueError("Repeated parameter.")
             return values[0].strip()
+        if path == "/api/grocery-photo":
+            if set(params) != {"gtin"}:
+                raise ValueError("Provide one valid GTIN.")
+            return respond("200 OK", grocery_photos.lookup(param("gtin")))
         if path == "/api/grocery-catalog":
             if set(params) != {"q"}:
                 raise ValueError("Provide a grocery product name.")
@@ -143,9 +148,9 @@ def application(environ, start_response):
         return respond("200 OK", {"stores": app.providers["bestbuy"].stores(sku, zip_code)})
     except ValueError as exc:
         return respond("400 Bad Request", {"error": str(exc)})
-    except grocery_catalog.CatalogLimited as exc:
+    except (grocery_catalog.CatalogLimited, grocery_photos.PhotoLimited) as exc:
         return respond("429 Too Many Requests", {"error": str(exc)})
-    except grocery_catalog.CatalogUnavailable as exc:
+    except (grocery_catalog.CatalogUnavailable, grocery_photos.PhotoUnavailable) as exc:
         return respond("503 Service Unavailable", {"error": str(exc)})
     except ProviderError:
         return respond("502 Bad Gateway", {"error": "Retailer lookup unavailable."})
