@@ -132,7 +132,8 @@
        }catch(error){photoPanel.textContent=error.message;}finally{photoBusy=false;photo.disabled=false;}
      });card.append(photo,photoPanel);
      if(p.observed_day)card.append(el("p","Historical observation recorded "+p.observed_day+" · Open Prices (ODbL)","fine"));
-     const live=el("a","Check current offers","fine");live.href=links.live;card.append(live);
+     const live=el("a","Check current offers by barcode","fine");live.href=links.live;card.append(live);
+     if(links.candidate){const other=el("a","Search by name (possible matches)","fine");other.href=links.candidate;card.append(other);}
      const save=el("a","Save a personal target","fine");save.href=links.watch;card.append(save);
      const pick=el("button","Select barcode for history","secondary");pick.type="button";pick.addEventListener("click",()=>{reset();$("open-code").value=p.code;$("open-code").focus();$("open-status").textContent="Selected "+p.name+". Click Find price history to check observations.";});card.append(pick);$("catalog-results").append(card);
    }
