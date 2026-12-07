@@ -12,7 +12,7 @@
 <body>
   <a class="skip" href="#main">Skip to search</a>
   <header class="site-header">
-    <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="40" height="40"><span>PriceRadar <strong>USA</strong><small>PRIVATE BETA · US / USD</small></span></a>
+    <a class="brand" href="/"><img src="/app-icon.svg" alt="" width="40" height="40"><span>PriceRadar <strong>USA</strong><small>PRIVATE BETA · v0.14 · US / USD</small></span></a>
     <div class="header-tools"><label class="theme-control" for="theme">Appearance<select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     <nav aria-label="Main navigation"><a href="/" aria-current="page">Live search</a><a href="/history.html">Grocery catalog &amp; history</a><a href="/planner.html">Grocery planner</a><a href="/basket.html">Live basket</a><a href="/account.html">My account</a></nav>
   </header>
@@ -22,10 +22,10 @@
       <p class="eyebrow">YOUR SHOPPING COMPANION · UNITED STATES</p>
       <h1 id="page-title">Find the right product.<br>Compare the real cost.</h1>
       <p>Search supported US sources by product name or barcode. Add a ZIP code to check shipping or nearby pickup where supported.</p>
-      </div><aside class="home-guide"><p class="eyebrow">START HERE</p><h2>Shop with more clarity.</h2><p>Search a name for possible matches, or use a barcode to check exact product identity.</p><a href="/history.html">Browse grocery catalog →</a><p class="fine">120,000 indexed US grocery records. Catalog entries are not live offers.</p></aside></div><form id="search-form" class="home-search">
+      </div></div><form id="search-form" class="home-search">
         <div class="search-fields">
           <label>Product name or GTIN
-            <input id="query" name="q" minlength="2" maxlength="100" required placeholder="e.g. Sony WH-1000XM5" autocomplete="off">
+            <input id="query" name="q" minlength="2" maxlength="100" required placeholder="e.g. Sony WH-1000XM5" autocomplete="off" enterkeyhint="search">
           </label>
           <label class="zip-label">US ZIP code <span>(optional)</span>
             <input id="zip" name="zip" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" placeholder="e.g. 55423" autocomplete="postal-code">
@@ -33,25 +33,28 @@
           <button type="submit" id="search-button">Find prices</button>
         </div>
         <label class="checkbox"><input type="checkbox" id="pickup"> Only eBay local pickup</label>
-        <p class="fine">For other supported pickup sources, check the options on individual results.</p>
-        <p class="fine">Your search and ZIP code are sent to connected retailer APIs. Product photos, when available, load directly from retailer image servers.</p>
+        <p class="fine" id="form-error" role="alert" hidden></p>
+        <details class="search-help"><summary>Search tips &amp; data privacy</summary>
+          <p>Use a barcode for exact product matching. Confirm model, package size and condition. For other supported pickup sources, check individual results.</p>
+          <p><a href="/history.html">Browse 120,000 indexed US grocery records</a>. Catalog entries are not live offers.</p>
+        </details>
+        <p class="fine">Search and ZIP are sent to connected retailer APIs. Product photos load from retailer image servers when available.</p>
       </form>
     </section>
-    <section class="tool-section" aria-labelledby="tools-title"><div class="section-heading"><div><p class="eyebrow">YOUR SHOPPING TOOLS</p><h2 id="tools-title">Choose what you want to do.</h2></div><span class="tag">US prices · USD</span></div><div class="feature-grid home-tools"><article><span class="tool-number">01</span><h2>Live basket</h2><p>Compare up to five products and known delivered totals from available sources.</p><a href="/basket.html">Build a live basket →</a></article><article><span class="tool-number">02</span><h2>Grocery planner</h2><p>Enter confirmed store quotes, compare unit costs and plan a shopping trip.</p><a href="/planner.html">Plan groceries →</a></article><article><span class="tool-number">03</span><h2>Grocery catalog &amp; history</h2><p>Find grocery barcodes and explore separately sourced historical observations.</p><a href="/history.html">Explore history →</a></article><article><span class="tool-number">04</span><h2>My watchlist</h2><p>Save personal price targets in your private account. Automatic alerts are not active.</p><a href="/account.html">Open dashboard →</a></article></div></section>
-    <section class="panel" aria-labelledby="results-title">
+    <section class="panel search-results" aria-labelledby="results-title" id="search-results">
       <div class="section-heading">
-        <div><p class="eyebrow">COMPARE</p><h2 id="results-title">Search results</h2></div>
+        <div><p class="eyebrow">COMPARE</p><h2 id="results-title" tabindex="-1">Search results</h2></div>
         <span class="tag">Before sales tax</span>
       </div>
       <p class="muted">Results are candidate matches. Check the model, variant, and condition before comparing. Totals include shipping only when the source reports it.</p>
-      <div class="filters"><label>Retailer<select id="retailer"><option value="">All retailers</option><option value="bestbuy">Best Buy</option><option value="ebay">eBay</option><option value="authorized">Authorized feed</option><option value="demo">Fictional demo</option></select></label><label>Match filter<select id="match"><option value="">All candidates</option><option value="gtin">Exact searched GTIN only</option></select></label><label>Condition<select id="condition-filter"><option value="">All conditions</option><option value="new">New</option><option value="used">Used / pre-owned</option><option value="refurbished">Refurbished</option><option value="other">Other / unknown</option></select></label><label>Maximum item price ($)<input id="max-price" type="number" min="0" max="1000000" step="0.01" placeholder="Any price"></label><label class="checkbox"><input type="checkbox" id="known-total"> Known shipping cost only</label><label>Sort<select id="sort"><option value="total">Known delivered total</option><option value="item">Item price</option></select></label></div>
-      <div class="summary-metrics" aria-live="polite"><div><span>Visible offers</span><strong id="metric-count">0</strong></div><div><span>Lowest item price*</span><strong id="metric-item">—</strong></div><div><span>Lowest known total*</span><strong id="metric-total">—</strong></div></div><p class="fine">*Across visible candidates, which may be different variants or conditions. Not a verified same-product savings estimate.</p><p id="filter-note" class="fine" role="status"></p>
-      <p class="status" id="search-status" role="status">Search to see offers from connected sources.</p>
+      <details id="result-filters" class="result-filters" hidden><summary>Filter &amp; sort offers</summary><div class="filters"><label>Retailer<select id="retailer"><option value="">All retailers</option><option value="bestbuy">Best Buy</option><option value="ebay">eBay</option><option value="authorized">Authorized feed</option><option value="demo">Fictional demo</option></select></label><label>Match filter<select id="match"><option value="">All candidates</option><option value="gtin">Exact searched GTIN only</option></select></label><label>Condition<select id="condition-filter"><option value="">All conditions</option><option value="new">New</option><option value="used">Used / pre-owned</option><option value="refurbished">Refurbished</option><option value="other">Other / unknown</option></select></label><label>Maximum item price ($)<input id="max-price" type="number" min="0" max="1000000" step="0.01" placeholder="Any price"></label><label class="checkbox"><input type="checkbox" id="known-total"> Known shipping cost only</label><label>Sort<select id="sort"><option value="total">Known delivered total</option><option value="item">Item price</option></select></label></div></details>
+      <div id="result-summary" hidden><div class="summary-metrics" aria-live="polite"><div><span>Visible offers</span><strong id="metric-count">0</strong></div><div><span>Lowest item price*</span><strong id="metric-item">—</strong></div><div><span>Lowest known total*</span><strong id="metric-total">—</strong></div></div><p class="fine">*Across visible candidates, which may be different variants or conditions. Not a verified same-product savings estimate.</p></div><p id="filter-note" class="fine" role="status"></p>
+      <p class="status" id="search-status" role="status">Search to see offers from connected sources.</p><button id="reset-filters" type="button" class="secondary" hidden>Reset filters</button>
       <ul class="source-list" id="sources" aria-label="Retailer connection statuses" hidden></ul>
       <div class="table-wrap" id="offer-wrap" hidden tabindex="0" role="region" aria-label="Price comparison table">
-        <table>
-          <thead><tr><th scope="col">Offer</th><th scope="col">Item</th><th scope="col">Shipping</th><th scope="col">Total</th><th scope="col">Check offer</th></tr></thead>
-          <tbody id="offers"></tbody>
+        <table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Offer</th><th scope="col" role="columnheader">Item</th><th scope="col" role="columnheader">Shipping</th><th scope="col" role="columnheader">Total</th><th scope="col" role="columnheader">Check offer</th></tr></thead>
+          <tbody id="offers" role="rowgroup"></tbody>
         </table>
       </div>
       <div class="store-panel" id="store-panel" hidden>
@@ -60,8 +63,9 @@
         <ul id="stores" aria-labelledby="stores-title"></ul>
       </div>
     </section>
+    <section class="tool-section" aria-labelledby="tools-title"><div class="section-heading"><div><p class="eyebrow">YOUR SHOPPING TOOLS</p><h2 id="tools-title">Choose what you want to do.</h2></div><span class="tag">US prices · USD</span></div><div class="feature-grid home-tools"><article><span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h18l-2 12H5L3 8Zm4 0 3-5m7 5-3-5M9 12v4m6-4v4"/></svg></span><h2>Live basket</h2><p>Compare up to five products and known delivered totals from available sources.</p><a href="/basket.html">Build a live basket →</a></article><article><span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h3m-3 3h7"/></svg></span><h2>Grocery planner</h2><p>Enter confirmed store quotes, compare unit costs and plan a shopping trip.</p><a href="/planner.html">Plan groceries →</a></article><article><span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V4m0 16h16M8 15l4-5 4 3 4-6M17 7h3v3"/></svg></span><h2>Grocery catalog &amp; history</h2><p>Find grocery barcodes and explore separately sourced historical observations.</p><a href="/history.html">Explore history →</a></article><article><span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></span><h2>My watchlist</h2><p>Save personal price targets in your private account. Automatic alerts are not active.</p><a href="/account.html">Open dashboard →</a></article></div></section>
     <section class="panel"><h2>Price history &amp; alerts</h2><p class="muted">Save personal price targets in <a href="/account.html">My account</a>. Restricted retailer history and automatic monitoring remain disabled. Explore separately licensed Open Prices grocery observations. <a href="/history.html">Explore open grocery price history</a>.</p></section>
-    <footer>PriceRadar USA 0.13 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
+    <footer>PriceRadar USA 0.14 · Private hosted beta · Retailer prices and availability may change before checkout.</footer>
   </main>
 </body>
 </html>

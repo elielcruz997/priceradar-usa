@@ -124,7 +124,10 @@ function renderOffers(offers, zip) {
     || (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity));
   const rows = order.map((offer) => {
     const row = el("tr");
+    row.setAttribute("role", "row");
     const title = el("td");
+    title.setAttribute("role", "cell");
+    title.className = "offer-identity";
     const availability = offer.available === true ? "Reported online stock" : offer.available === false ? "Not reported available online" : "";
     const details = [providerName(offer.provider), offer.condition, availability, offer.gtin ? "GTIN " + offer.gtin : "", offer.sku ? "SKU " + offer.sku : ""].filter(Boolean);
     const layout = el("div", undefined, "product-cell");
@@ -154,6 +157,8 @@ function renderOffers(offers, zip) {
     layout.append(thumb, meta);
     title.append(layout);
     const actions = el("td"), group = el("div", undefined, "offer-actions");
+    actions.setAttribute("role", "cell");
+    actions.className = "offer-action-cell";
     const link = httpsLink(offer.url, "Open source");
     if (link) {
       link.setAttribute("aria-label", "Open original offer for " + offer.title + " (new tab)");
@@ -165,7 +170,15 @@ function renderOffers(offers, zip) {
 
     if (!group.childElementCount) group.append(el("span", "—"));
     actions.append(group);
-    row.append(title, el("td", money(offer.price_cents)), el("td", money(offer.shipping_cents)), el("td", money(sum(offer))), actions);
+    function priceCell(label, value, total = false) {
+      const cell = el("td", undefined, total ? "offer-price offer-total" : "offer-price");
+      cell.setAttribute("role", "cell");
+      const caption = el("span", label, "mobile-price-label");
+      caption.setAttribute("aria-hidden", "true");
+      cell.append(caption, el("strong", money(value)));
+      return cell;
+    }
+    row.append(title, priceCell("Item", offer.price_cents), priceCell("Shipping", offer.shipping_cents), priceCell("Total", sum(offer), true), actions);
     return row;
   });
   const lowest = values => values.length ? money(Math.min(...values)) : "—";
@@ -175,21 +188,42 @@ function renderOffers(offers, zip) {
   $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
+  $("reset-filters").hidden = !offers.length || !hasActiveFilters();
 }
 
+const filterIds = ["retailer", "match", "sort", "condition-filter", "max-price", "known-total"];
+function hasActiveFilters() {
+  return ["retailer", "match", "condition-filter", "max-price"].some(id => $(id).value !== "") ||
+    $("known-total").checked || $("sort").value !== "total";
+}
+function resetFilters() {
+  for (const id of ["retailer", "match", "condition-filter", "max-price"]) $(id).value = "";
+  $("known-total").checked = false;
+  $("sort").value = "total";
+  renderOffers(lastOffers, lastZip);
+}
+function formError(message, field) {
+  $("form-error").textContent = message;
+  $("form-error").hidden = !message;
+  if (field) $(field).focus();
+}
+$("reset-filters").addEventListener("click", () => {
+  resetFilters();
+  $("result-filters").querySelector("summary").focus();
+});
 $("search-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("search-button").disabled) return;
+  formError("");
   const q = $("query").value.trim();
   const zip = $("zip").value.trim();
   const pickup = $("pickup").checked;
-  if (!q) {
-    status("search-status", "Enter a product name or GTIN to search.", true);
-    $("query").focus();
+  if (q.length < 2 || q.length > 100) {
+    formError("Enter a product name or GTIN (2–100 characters).", "query");
     return;
   }
-  if (pickup && !zip) {
-    status("search-status", "Enter a five-digit US ZIP code to look for pickup.", true);
-    $("zip").focus();
+  if ((zip && !/^[0-9]{5}$/.test(zip)) || (pickup && !zip)) {
+    formError("Enter a five-digit US ZIP code to look for pickup or shipping.", "zip");
     return;
   }
   storeGeneration++;
@@ -198,12 +232,18 @@ $("search-form").addEventListener("submit", async (event) => {
   lastOffers = []; lastZip = zip; lastQuery = q;
   renderOffers([], zip);
   $("search-button").disabled = true;
+  $("search-button").textContent = "Searching…";
+  $("result-filters").hidden = true;
+  $("result-summary").hidden = true;
   status("search-status", "Checking connected sources…");
+  $("results-title").focus();
   try {
     const { offers = [], sources = [] } = await request("/api/search?" + new URLSearchParams({ q, zip, pickup: pickup ? "1" : "0" }));
     showSources(sources);
     lastOffers = offers;
     renderOffers(offers, zip);
+    $("result-filters").hidden = !offers.length;
+    $("result-summary").hidden = !offers.length;
     const demo = offers.filter((offer) => providerKey(offer.provider) === "demo").length;
     const found = offers.length - demo;
     if (found || demo) {
@@ -220,11 +260,12 @@ $("search-form").addEventListener("submit", async (event) => {
     status("search-status", error.message, true);
   } finally {
     $("search-button").disabled = false;
+    $("search-button").textContent = "Find prices";
   }
 });
 
 
-for (const id of ["retailer", "match", "sort", "condition-filter", "max-price", "known-total"]) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
+for (const id of filterIds) $(id).addEventListener("change", () => renderOffers(lastOffers, lastZip));
 request("/api/status").then(data => {
   $("beta-status").textContent = data.demo ? "Demo mode · All offers are fictional. No live retailer data." : "Live lookup mode · Connected sources: " + (data.sources.map(providerName).join(", ") || "none configured");
 }).catch(() => { $("beta-status").textContent = "Could not read backend configuration."; });
