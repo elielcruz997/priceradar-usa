@@ -25,7 +25,7 @@
   function observedCandidates(rows,query){
     const words=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const seen=new Set(),items=[];
-    for(const r of rows){
+    for(const r of rows.slice().sort((a,b)=>String(b.day).localeCompare(String(a.day)))){
       if(!canonical(r.product_code)||!r.product||seen.has(r.gtin)||!words.every(w=>r.product.toLowerCase().includes(w)))continue;
       seen.add(r.gtin);items.push({gtin:r.gtin,code:r.product_code,name:r.product,brand:"",quantity:"",image_url:null,observed_day:r.day});
       if(items.length>=20)break;
