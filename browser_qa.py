@@ -1,5 +1,6 @@
 """Real-browser release smoke checks; no production credentials or network lookups."""
 import os
+import re
 import secrets
 import threading
 from wsgiref.simple_server import make_server
@@ -73,6 +74,12 @@ def check(browser, base_url, name, viewport, mobile=False):
         expect(page.locator("#metric-count")).to_have_text("1")
         expect(page.locator("#metric-total")).to_have_text("$279.00")
         expect(page.locator("#offers")).to_contain_text("Sample Sony")
+        # Verify accessible price names in the real browser in both layouts.
+        for label in ("Item", "Shipping", "Total"):
+            cell = page.locator("#offers").get_by_role("cell", name=re.compile("^" + label + ": "))
+            expect(cell).to_have_count(1)
+            expect(cell).to_have_accessible_name(label + ": " + cell.locator("strong").inner_text())
+        expect(page.locator("#offers").get_by_role("cell", name="Total: $279.00", exact=True)).to_be_visible()
         expect(page.locator("#results-title")).to_be_focused()
         if mobile:
             expect(page.locator("#offers .mobile-price-label").first).to_be_visible()

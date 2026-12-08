@@ -195,7 +195,10 @@ function renderOffers(offers, zip) {
       cell.setAttribute("role", "cell");
       const caption = el("span", label, "mobile-price-label");
       caption.setAttribute("aria-hidden", "true");
-      cell.append(caption, el("strong", money(value)));
+      const formatted = money(value);
+      // Preserve price context in the accessible name of each responsive cell.
+      cell.setAttribute("aria-label", label + ": " + formatted);
+      cell.append(caption, el("strong", formatted));
       return cell;
     }
     row.append(title, priceCell("Item", offer.price_cents), priceCell("Shipping", offer.shipping_cents), priceCell("Total", sum(offer), true), actions);
