@@ -43,7 +43,12 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.goto(base_url + "/")
         expect(page.locator("#beta-status")).to_contain_text("fictional", ignore_case=True)
         for theme in ("light", "dark"):
+            # theme.js binds its selector at DOMContentLoaded. A visible select
+            # can precede that event while deferred page scripts load.
+            page.wait_for_load_state("domcontentloaded")
             page.locator("#theme").select_option(theme)
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            assert page.evaluate("localStorage.getItem('priceradar-theme-v1')") == theme
             for path in PAGES:
                 link = page.locator(f'.primary-nav a[href="{path}"]')
                 link.click()
