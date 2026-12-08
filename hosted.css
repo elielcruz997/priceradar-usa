@@ -105,3 +105,87 @@ footer{padding:12px 0 4px;line-height:1.5}
  .section-heading{align-items:flex-start}.summary-metrics strong{font-size:22px}
 }
 @media(max-width:365px){.site-header .brand{font-size:19px}.brand img{width:30px;height:30px}.home-tools{grid-template-columns:minmax(0,1fr)}}
+
+/* v0.14: compact homepage and single-render responsive offer cards. */
+input:not([type=checkbox])::placeholder{color:var(--muted);opacity:1}
+.home-main .home-intro{display:block}
+.home-main .home-hero h1{max-width:28ch}
+.home-main .home-search{margin-top:16px}
+.home-main .home-search .search-fields{margin-top:14px}
+.search-help{margin-top:10px;font-size:13px;color:var(--muted)}
+.search-help summary,.result-filters summary{font-weight:700;min-height:44px;display:list-item;padding:10px 0;cursor:pointer}
+.search-help p{margin:8px 0;max-width:75ch}
+#form-error{color:var(--error);font-weight:650;margin-top:8px}
+.search-results{scroll-margin-top:12px}
+.result-filters{margin-top:12px;border-block:1px solid var(--line)}
+.result-filters .filters{margin-top:0}
+#reset-filters{margin:0 0 12px}
+.tool-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--subtle);color:var(--green);border:1px solid var(--line)}
+.tool-icon svg{width:24px;height:24px}
+.mobile-price-label{display:none}
+.offer-total strong{font-weight:800}
+@media(max-width:650px){
+ .site-header nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .site-header nav a{font-size:12px;padding:7px 4px;line-height:1.2}
+ .site-header nav a:last-child{grid-column:auto}
+ .home-main .beta-banner{margin-bottom:10px;padding:9px 12px}
+ .home-main .home-hero h1{font-size:clamp(28px,7vw,37px)}
+ .home-main .hero p:not(.eyebrow){margin-top:7px}
+ .home-main .home-search{margin-top:12px}
+ .home-main .home-search .search-fields{gap:9px;margin-top:10px}
+ .home-main .home-search .checkbox{margin-top:4px}
+ .home-main .summary-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .home-main .summary-metrics>div:first-child{grid-column:1/-1}
+ .home-main .summary-metrics>div{padding:10px}
+ .home-main .summary-metrics strong{font-size:20px;overflow-wrap:anywhere}
+ .home-main #offer-wrap{border:0;overflow:visible}
+ .home-main #offer-wrap table,.home-main #offer-wrap tbody{display:block;width:100%}
+ .home-main #offer-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .home-main #offers tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+ .home-main #offer-wrap td{display:block;min-width:0;white-space:normal;border:0;padding:0;overflow-wrap:anywhere}
+ .home-main #offer-wrap td.offer-identity,.home-main #offer-wrap td.offer-action-cell{grid-column:1/-1;min-width:0}
+ .home-main .product-cell{min-width:0}
+ .home-main .product-cell>div:last-child{min-width:0}
+ .home-main #offer-wrap td.offer-price{background:var(--subtle);border-radius:8px;padding:8px 6px}
+ .mobile-price-label{display:block;font-size:12px;color:var(--muted)}
+ .home-main .offer-price strong{font-size:14px;font-variant-numeric:tabular-nums}
+ .home-main .offer-total strong{color:var(--green)}
+ .home-main .offer-actions{gap:8px}
+ .home-main .offer-actions a{font-weight:700}
+}
+@media(max-width:365px){.home-main .summary-metrics{grid-template-columns:minmax(0,1fr)}}
+
+/* v0.14: thumb-reachable navigation across all private beta pages. */
+.primary-nav .nav-icon,.primary-nav .nav-short{display:none}
+@media(max-width:650px){
+ body{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+ html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+ .site-header{padding-left:max(13px,env(safe-area-inset-left,0px));padding-right:max(13px,env(safe-area-inset-right,0px))}
+ .site-header .primary-nav{position:fixed;z-index:20;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:6px max(5px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 18px #0002}
+ .site-header .primary-nav a,.site-header .primary-nav a:last-child{grid-column:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;min-height:60px;padding:6px 1px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:11px;font-weight:650;line-height:1.15;text-align:center;overflow-wrap:normal}
+ .site-header .primary-nav a[aria-current="page"]{background:var(--subtle);border-color:var(--line);color:var(--green);font-weight:800}
+ .site-header .primary-nav a:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+ .primary-nav .nav-icon{display:block;width:23px;height:23px;flex-shrink:0}
+ .primary-nav .nav-full{display:none}
+ .primary-nav .nav-short{display:block}
+}
+@media(max-width:340px){.site-header .primary-nav a{font-size:10px}}
+/* Do not change document layout on input focus or blur: a moving header
+   can displace submit buttons during a tap. Leave room for the bottom bar. */
+@media(max-width:650px){
+ input,select,textarea,button,summary,a{scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Keep the pickup heading and return action usable on narrow screens. */
+#store-panel .section-heading{align-items:center;gap:8px}
+#stores-title{scroll-margin-top:16px}
+#stores-context{margin-top:8px}
+#close-stores{min-height:44px}
+
+/* Full-width mobile filter controls keep the entire row easy to tap. */
+@media(max-width:650px){
+ .result-filters .filters select,.result-filters .filters input:not([type=checkbox]){width:100%;min-height:44px;box-sizing:border-box}
+ .result-filters .filters .checkbox{width:100%;min-height:44px}
+ #reset-filters{min-height:44px;width:100%}
+}

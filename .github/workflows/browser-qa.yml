@@ -1,0 +1,30 @@
+name: Private beta browser QA
+on:
+  pull_request:
+    branches: [v0.3-hosted-beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: browser-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test-only browser tooling
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium webkit
+      - name: Run real browsers against isolated demo
+        run: python browser_qa.py
+
+      - name: Run fictional grocery interface checks
+        run: python kroger_preview_qa.py

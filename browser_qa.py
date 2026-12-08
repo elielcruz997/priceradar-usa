@@ -1,0 +1,203 @@
+"""Real-browser release smoke checks; no production credentials or network lookups."""
+import os
+import re
+import secrets
+import threading
+from wsgiref.simple_server import make_server
+
+# Set before importing the application. No live provider or account service.
+os.environ["PRICERADAR_DEMO"] = "1"
+os.environ["PRICERADAR_BETA_PASSWORD"] = secrets.token_urlsafe(32)
+os.environ.pop("SUPABASE_URL", None)
+os.environ.pop("SUPABASE_PUBLISHABLE_KEY", None)
+
+from hosted import application
+from playwright.sync_api import sync_playwright, expect
+
+PAGES = ("/", "/history.html", "/planner.html", "/basket.html", "/account.html")
+
+
+def check(browser, base_url, name, viewport, mobile=False):
+    context = browser.new_context(
+        viewport=viewport, is_mobile=mobile, has_touch=mobile,
+        device_scale_factor=2 if mobile else 1,
+        http_credentials={"username": "beta",
+                          "password": os.environ["PRICERADAR_BETA_PASSWORD"],
+                          "origin": base_url},
+        reduced_motion="reduce",
+        color_scheme="dark",
+    )
+    # Prevent any external image/API access, even if a future page changes.
+    def restrict(route):
+        if route.request.url.startswith(base_url + "/"):
+            route.continue_()
+        else:
+            route.abort()
+    context.route("**/*", restrict)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        # Visit all five pages via the actual navigation links. Check layout,
+        # active state and light/dark theme persistence, not just HTML markup.
+        page.goto(base_url + "/")
+        expect(page.locator("#beta-status")).to_contain_text("fictional", ignore_case=True)
+        for theme in ("light", "dark"):
+            page.locator("#theme").select_option(theme)
+            for path in PAGES:
+                link = page.locator(f'.primary-nav a[href="{path}"]')
+                link.click()
+                expect(page.locator(".primary-nav a[aria-current=page]")).to_have_attribute("href", path)
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                expect(page.locator("main h1")).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{name}: horizontal overflow on {path} ({theme})"
+                if mobile:
+                    nav = page.locator(".primary-nav")
+                    assert nav.evaluate("(el) => getComputedStyle(el).position") == "fixed"
+                    assert link.bounding_box()["height"] >= 44, f"{name}: undersized navigation target"
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                    assert nav.bounding_box()["y"] >= 0
+                    assert nav.bounding_box()["y"] + nav.bounding_box()["height"] <= viewport["height"] + 1
+            expect(page.locator("#account-status")).to_contain_text("not connected")
+            expect(page.locator("#auth-panel")).to_be_hidden()
+            page.locator('.primary-nav a[href="/"]').click()
+
+        # Actual HTTP request to the local fictional provider; no mocked
+        # response for search, and no data from real retailers.
+        page.locator("#query").fill("Sony")
+        if mobile:
+            assert page.locator(".primary-nav").evaluate("(el) => getComputedStyle(el).position") == "fixed", f"{name}: navigation moved while typing"
+            page.locator("#search-button").tap()
+        else:
+            page.locator("#search-button").click()
+        expect(page.locator("#search-status")).to_contain_text("fictional demo")
+        expect(page.locator("#metric-count")).to_have_text("1")
+        expect(page.locator("#metric-total")).to_have_text("$279.00")
+        expect(page.locator("#offers")).to_contain_text("Sample Sony")
+        # Verify accessible price names in the real browser in both layouts.
+        for label in ("Item", "Shipping", "Total"):
+            cell = page.locator("#offers").get_by_role("cell", name=re.compile("^" + label + ": "))
+            expect(cell).to_have_count(1)
+            expect(cell).to_have_accessible_name(label + ": " + cell.locator("strong").inner_text())
+        expect(page.locator("#offers").get_by_role("cell", name="Total: $279.00", exact=True)).to_be_visible()
+        expect(page.locator("#results-title")).to_be_focused()
+        if mobile:
+            expect(page.locator("#offers .mobile-price-label").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{name}: search overflow"
+        else:
+            expect(page.locator("#offers .mobile-price-label").first).to_be_hidden()
+        page.locator("#result-filters summary").click()
+        if mobile:
+            for selector in ("#retailer", "#match", "#condition-filter", "#max-price", "#sort"):
+                control = page.locator(selector)
+                bounds = control.bounding_box()
+                label = control.locator("..").bounding_box()
+                assert bounds["height"] >= 44, f"{name}: small filter {selector}"
+                assert abs(bounds["width"] - label["width"]) <= 2, f"{name}: narrow filter {selector}"
+            assert page.locator("#known-total").locator("..").bounding_box()["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.locator("#retailer").select_option("bestbuy")
+        expect(page.locator("#metric-count")).to_have_text("0")
+        expect(page.locator("#offer-wrap")).to_be_hidden()
+        reset = page.locator("#reset-filters")
+        expect(reset).to_be_visible()
+        if mobile:
+            assert reset.bounding_box()["height"] >= 44
+            reset.tap()
+        else:
+            reset.focus()
+            reset.press("Enter")
+        expect(reset).to_be_hidden()
+        expect(page.locator("#result-filters summary")).to_be_focused()
+        expect(page.locator("#retailer")).to_have_value("")
+        expect(page.locator("#metric-count")).to_have_text("1")
+        expect(page.locator("#offer-wrap")).to_be_visible()
+        # Validate ZIP locally, without a new retailer call.
+        page.locator("#pickup").check()
+        page.locator("#search-button").click()
+        expect(page.locator("#form-error")).to_contain_text("five-digit US ZIP")
+        expect(page.locator("#zip")).to_be_focused()
+        expect(page.locator("#zip")).to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#zip")).to_have_accessible_description(
+            "Enter a five-digit US ZIP code to look for pickup or shipping.")
+        # Editing an unrelated field must not clear the ZIP error.
+        page.locator("#query").fill("Sony headphones")
+        expect(page.locator("#zip")).to_have_attribute("aria-invalid", "true")
+        page.locator("#zip").fill("55423")
+        expect(page.locator("#form-error")).to_be_hidden()
+        expect(page.locator("#zip")).not_to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#zip")).not_to_have_attribute("aria-describedby", "form-error")
+        # A whitespace-only product passes native length checks but not trim validation.
+        page.locator("#query").fill("  ")
+        page.locator("#search-button").click()
+        expect(page.locator("#query")).to_be_focused()
+        expect(page.locator("#query")).to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#query")).to_have_accessible_description(
+            "Enter a product name or GTIN (2–100 characters).")
+        page.locator("#query").fill("Sony")
+        expect(page.locator("#form-error")).to_be_hidden()
+        expect(page.locator("#query")).not_to_have_attribute("aria-invalid", "true")
+        page.locator('.primary-nav a[href="/planner.html"]').click()
+        line = page.locator(".planner-line").first
+        line.get_by_label("Product / exact variant").fill("Sample milk")
+        line.get_by_label("Total contents per package", exact=True).fill("1 gal")
+        line.get_by_label("I verified the total contents per package").check()
+        line.get_by_label("USD per package").nth(0).fill("3.49")
+        line.get_by_label("USD per package").nth(1).fill("4.99")
+        for quote in line.get_by_label("Quote is for this exact package / variant").all():
+            quote.check()
+        page.locator("#volume-unit").select_option("gal")
+        expect(line).to_contain_text("$3.49 / gal")
+        page.locator("#trip-a").fill("2")
+        page.locator("#trip-budget").fill("4")
+        expect(page.locator("#optimizer-status")).to_contain_text("$4.99")
+        expect(page.locator("#optimizer-plan")).to_contain_text("$0.99 over budget")
+        page.locator("#trip-a").fill("0")
+        expect(page.locator("#optimizer-status")).to_contain_text("$3.49")
+        expect(page.locator("#optimizer-plan")).to_contain_text("$0.51 remaining")
+        with page.expect_download() as downloaded:
+            page.locator("#planner-export").click()
+        assert downloaded.value.suggested_filename == "priceradar-shopping-list.txt"
+        assert downloaded.value.path().read_text(encoding="utf-8").strip() == "1 × Sample milk — 1 gal"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.locator("#planner-clear").click()
+        expect(page.locator("#optimizer-status")).to_contain_text("No complete")
+        assert not errors, f"{name}: page errors: {errors}"
+        print(f"PASS {name}: both themes, five-page navigation, demo search, filters, ZIP validation", flush=True)
+    finally:
+        context.close()
+
+
+def main():
+    with make_server("127.0.0.1", 0, application) as server:
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as pw:
+                # Confirm the real WSGI server is protected without credentials.
+                request = pw.request.new_context()
+                try:
+                    assert request.get(base_url + "/health").status == 200
+                    assert request.get(base_url + "/").status == 401
+                    assert request.get(base_url + "/hosted.js").status == 401
+                finally:
+                    request.dispose()
+                for engine in (pw.chromium, pw.webkit):
+                    browser = engine.launch(headless=True)
+                    try:
+                        check(browser, base_url, engine.name + " desktop",
+                              {"width": 1280, "height": 900})
+                        check(browser, base_url, engine.name + " phone",
+                              {"width": 390, "height": 844}, mobile=True)
+                        check(browser, base_url, engine.name + " narrow phone",
+                              {"width": 320, "height": 568}, mobile=True)
+                    finally:
+                        browser.close()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    main()

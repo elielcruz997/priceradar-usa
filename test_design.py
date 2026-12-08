@@ -43,6 +43,11 @@ class DesignTests(unittest.TestCase):
                 self.assertIn("main", parser.ids)
                 self.assertEqual(parser.current, [route])
                 self.assertEqual(set(parser.nav_links), set(PAGES))
+                html = (ROOT / filename).read_text(encoding="utf-8")
+                self.assertIn('class="primary-nav" aria-label="Main navigation"', html)
+                self.assertEqual(html.count('class="nav-icon"'), 5)
+                self.assertEqual(html.count('class="nav-short"'), 5)
+                self.assertIn('viewport-fit=cover', html)
                 self.assertEqual(parser.scripts[0], "/theme.js")
                 self.assertEqual(parser.scripts.count("/theme.js"), 1)
                 self.assertNotIn(None, parser.scripts)
@@ -56,6 +61,21 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(status[1]["Cache-Control"], "no-store")
                 self.assertIn("script-src 'self'", status[1]["Content-Security-Policy"])
                 self.assertTrue(body)
+    def test_v014_home_structure(self):
+        html = (ROOT / "hosted.html").read_text(encoding="utf-8")
+        self.assertIn("PriceRadar USA 0.14", html)
+        self.assertLess(html.index('id="search-form"'), html.index('id="search-results"'))
+        self.assertLess(html.index('id="search-results"'), html.index('class="tool-section"'))
+        self.assertIn('id="form-error" role="alert"', html)
+        self.assertIn('id="results-title" tabindex="-1"', html)
+        self.assertIn('id="result-filters"', html)
+        self.assertEqual(html.count('class="tool-icon"'), 4)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+    def test_home_search_behavior(self):
+        subprocess.run(["node", "--check", "hosted.js"], cwd=ROOT, check=True, timeout=15)
+        subprocess.run(["node", "--test", "test_home_search.cjs"], cwd=ROOT, check=True, timeout=15)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_theme_behavior(self):
         subprocess.run(["node", "test_theme.cjs"], cwd=ROOT, check=True, timeout=15)
