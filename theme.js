@@ -15,7 +15,7 @@
     const select = document.getElementById("theme");
     if (select) select.value = choice;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", effective === "dark" ? "#101e23" : "#102e2a");
+    if (meta) meta.setAttribute("content", effective === "dark" ? "#111d31" : "#ffffff");
   }
   function bind() {
     const select = document.getElementById("theme");
