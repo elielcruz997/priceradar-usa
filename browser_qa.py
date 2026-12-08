@@ -137,6 +137,31 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator("#query").fill("Sony")
         expect(page.locator("#form-error")).to_be_hidden()
         expect(page.locator("#query")).not_to_have_attribute("aria-invalid", "true")
+        page.locator('.primary-nav a[href="/planner.html"]').click()
+        line = page.locator(".planner-line").first
+        line.get_by_label("Product / exact variant").fill("Sample milk")
+        line.get_by_label("Total contents per package").fill("1 gal")
+        line.get_by_label("I verified the total contents per package").check()
+        line.get_by_label("USD per package").nth(0).fill("3.49")
+        line.get_by_label("USD per package").nth(1).fill("4.99")
+        for quote in line.get_by_label("Quote is for this exact package / variant").all():
+            quote.check()
+        page.locator("#volume-unit").select_option("gal")
+        expect(line).to_contain_text("$3.49 / gal")
+        page.locator("#trip-a").fill("2")
+        page.locator("#trip-budget").fill("4")
+        expect(page.locator("#optimizer-status")).to_contain_text("$4.99")
+        expect(page.locator("#optimizer-plan")).to_contain_text("$0.99 over budget")
+        page.locator("#trip-a").fill("0")
+        expect(page.locator("#optimizer-status")).to_contain_text("$3.49")
+        expect(page.locator("#optimizer-plan")).to_contain_text("$0.51 remaining")
+        with page.expect_download() as downloaded:
+            page.locator("#planner-export").click()
+        assert downloaded.value.suggested_filename == "priceradar-shopping-list.txt"
+        assert downloaded.value.path().read_text(encoding="utf-8").strip() == "1 × Sample milk — 1 gal"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.locator("#planner-clear").click()
+        expect(page.locator("#optimizer-status")).to_contain_text("No complete")
         assert not errors, f"{name}: page errors: {errors}"
         print(f"PASS {name}: both themes, five-page navigation, demo search, filters, ZIP validation", flush=True)
     finally:

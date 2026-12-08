@@ -14,19 +14,19 @@
   // Accept a single explicit package measure only; no title guessing or multipack inference.
   function measure(value){
     const s=String(value??"").trim().toLowerCase();
-    const m=s.match(/^(\d{1,6}(?:\.\d{1,3})?)\s*(fl\s*oz|fluid ounces?|onz|oz|ounces?|lb|lbs|pounds?|g|grm|kg|ml|l|ct|count|items?)$/);
+    const m=s.match(/^(\d{1,6}(?:\.\d{1,3})?)\s*(fl\s*oz|fluid ounces?|onz|oz|ounces?|lb|lbs|pounds?|g|grm|kg|ml|l|gal|gallons?|qt|quarts?|pt|pints?|ct|count|items?)$/);
     if(!m)return null;
     const n=Number(m[1]),u=m[2];
     if(!Number.isFinite(n)||n<=0)return null;
     if(/^(?:ct|count|items?)$/.test(u))return Number.isSafeInteger(n)?{dimension:"count",base:n,unit:"item"}:null;
-    if(/^(?:fl\s*oz|fluid ounces?|ml|l)$/.test(u))return {dimension:"volume",base:n*(u==="ml"?1:u==="l"?1000:29.5735295625),unit:"fl oz"};
+    if(/^(?:fl\s*oz|fluid ounces?|ml|l|gal|gallons?|qt|quarts?|pt|pints?)$/.test(u))return {dimension:"volume",base:n*(u==="ml"?1:u==="l"?1000:/^(?:gal|gallons?)$/.test(u)?3785.411784:/^(?:qt|quarts?)$/.test(u)?946.352946:/^(?:pt|pints?)$/.test(u)?473.176473:29.5735295625),unit:"fl oz"};
     return {dimension:"mass",base:n*(u==="kg"?1000:/^(?:lb|lbs|pounds?)$/.test(u)?453.59237:/^(?:g|grm)$/.test(u)?1:28.349523125),unit:"oz"};
   }
-  function unitPrice(price,quantity,confirmed,basis){
+  function unitPrice(price,quantity,confirmed,basis,volumeBasis="fl oz"){
     if(!validCents(price)||confirmed!==true)return null;
     const m=measure(quantity);if(!m)return null;
-    const scale=m.dimension==="mass"?(basis==="lb"?453.59237:28.349523125):m.dimension==="volume"?29.5735295625:1;
-    return {cents:price*scale/m.base,unit:m.dimension==="mass"&&basis==="lb"?"lb":m.unit};
+    const scale=m.dimension==="mass"?(basis==="lb"?453.59237:28.349523125):m.dimension==="volume"?(volumeBasis==="gal"?3785.411784:29.5735295625):1;
+    return {cents:price*scale/m.base,unit:m.dimension==="mass"&&basis==="lb"?"lb":m.dimension==="volume"&&volumeBasis==="gal"?"gal":m.unit};
   }
   function estimate(rows){
     const stores=[0,1].map(i=>{
@@ -47,6 +47,42 @@
     const clean=(s,n)=>String(s||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,n);
     return {code:canonical(code),label:clean(p.get("label"),120),quantity:clean(p.get("quantity"),80)};
   }
-  const api={cents,count,measure,unitPrice,estimate,prefill};
+  // Enumerate the three possible store sets, charging each visited store once.
+  // A plan requires a confirmed quote for every line; incomplete plans never win.
+  function optimize(rows,tripFees,budget=null){
+    if(!Array.isArray(rows)||!rows.length||rows.length>15||!Array.isArray(tripFees)||tripFees.length!==2||!tripFees.every(validCents))return null;
+    const values=rows.map(row=>{
+      const n=count(row.count);
+      return [0,1].map(i=>{
+        const p=cents(row.prices[i]);
+        return n!==null&&p!==null&&row.confirmed[i]===true&&String(row.label||"").trim()?n*p:null;
+      });
+    });
+    const plans=[];
+    for(const mask of [1,2,3]){
+      const choices=values.map(prices=>{
+        const eligible=[0,1].filter(i=>(mask&(1<<i))&&prices[i]!==null);
+        return eligible.sort((a,b)=>prices[a]-prices[b]||a-b)[0]??null;
+      });
+      if(choices.some(i=>i===null))continue;
+      const used=[...new Set(choices)].sort();
+      if(used.reduce((m,i)=>m|(1<<i),0)!==mask)continue;
+      const subtotal=choices.reduce((s,i,line)=>s+values[line][i],0);
+      const travel=used.reduce((s,i)=>s+tripFees[i],0);
+      plans.push({choices,used,subtotal,travel,total:subtotal+travel});
+    }
+    plans.sort((a,b)=>a.total-b.total||a.used.length-b.used.length||a.used[0]-b.used[0]);
+    const best=plans[0]??null, single=plans.find(p=>p.used.length===1)??null;
+    return {best,plans,savingsVsSingle:best&&single?single.total-best.total:null,
+            budgetRemaining:best&&validCents(budget)?budget-best.total:null};
+  }
+  // Export only user-entered shopping-list fields, never fetched offers or prices.
+  function shoppingList(rows){
+    return rows.filter(r=>String(r.label||"").trim()&&count(r.count)!==null).map(r=>{
+      const clean=(s,n)=>String(s||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,n);
+      return count(r.count)+" × "+clean(r.label,120)+(clean(r.quantity,80)?" — "+clean(r.quantity,80):"");
+    }).join("\n");
+  }
+  const api={cents,count,measure,unitPrice,estimate,prefill,optimize,shoppingList};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.PriceRadarPlanner=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
