@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import threading
+from pathlib import Path
 from wsgiref.simple_server import make_server
 
 # Set before importing the application. No live provider or account service.
@@ -14,6 +15,7 @@ os.environ.pop("SUPABASE_PUBLISHABLE_KEY", None)
 from hosted import application
 from playwright.sync_api import sync_playwright, expect
 
+RELEASE = Path(__file__).with_name("VERSION").read_text(encoding="utf-8").strip()
 PAGES = ("/", "/history.html", "/planner.html", "/basket.html", "/account.html")
 
 
@@ -55,6 +57,8 @@ def check(browser, base_url, name, viewport, mobile=False):
                 expect(page.locator(".primary-nav a[aria-current=page]")).to_have_attribute("href", path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
                 expect(page.locator("main h1")).to_be_visible()
+                expect(page.locator(".brand small")).to_contain_text("v" + RELEASE)
+                expect(page.locator("footer")).to_contain_text("PriceRadar USA " + RELEASE)
                 # Validate actual painted palette and WCAG text contrast.
                 palette = page.evaluate("""() => {
                     const css = (selector, property) => getComputedStyle(document.querySelector(selector))[property];
