@@ -14,6 +14,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ebay_affiliate import campaign_id, context_header, affiliate_url
+
 
 class ProviderError(Exception):
     def __init__(self, message, *, http_status=None):
@@ -193,7 +195,8 @@ class BestBuy:
 class Ebay:
     name = "ebay"
 
-    def __init__(self, client_id, secret):
+    def __init__(self, client_id, secret, campaign=None):
+        self.campaign = campaign_id("1", campaign)
         self.credentials = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
         self.token = ""
         self.expires = 0
@@ -270,6 +273,9 @@ class Ebay:
         if zip_code:
             headers["X-EBAY-C-ENDUSERCTX"] = "contextualLocation=" + quote(
                 f"country=US,zip={zip_code}", safe="")
+        ctx = context_header(headers.get("X-EBAY-C-ENDUSERCTX"), self.campaign)
+        if ctx:
+            headers["X-EBAY-C-ENDUSERCTX"] = ctx
         if pickup:
             filters += ["deliveryOptions:{SELLER_ARRANGED_LOCAL_PICKUP}", "pickupCountry:US",
                         f"pickupPostalCode:{zip_code}", "pickupRadius:25",
@@ -294,12 +300,15 @@ class Ebay:
             ship = [usd(s.get("shippingCost")) for s in shipping_options
                     if isinstance(s, dict)] if isinstance(shipping_options, list) else []
             known = [s for s in ship if s is not None]
+            tracked = affiliate_url(link, item.get("itemAffiliateWebUrl"), self.campaign)
             result.append(offer(self.name, id, title, cost,
-                                min(known) if known and not pickup else None, link,
+                                min(known) if known and not pickup else None, tracked or link,
                                 condition=text(item.get("condition"), 50),
                                 gtin=item.get("gtin"),
                                 feedback=seller_feedback(item),
                                 image_url=safe_url(item["image"].get("imageUrl"), ("i.ebayimg.com", "origin-galleryplus.ebayimg.com")) if isinstance(item.get("image"), dict) else None))
+            if tracked:
+                result[-1]["affiliate"] = True
         return result
 
 
@@ -356,7 +365,9 @@ def configured(root, *, demo=False):
     if key := os.environ.get("BESTBUY_API_KEY"):
         providers["bestbuy"] = BestBuy(key)
     if os.environ.get("EBAY_CLIENT_ID") and os.environ.get("EBAY_CLIENT_SECRET"):
-        providers["ebay"] = Ebay(os.environ["EBAY_CLIENT_ID"], os.environ["EBAY_CLIENT_SECRET"])
+        providers["ebay"] = Ebay(os.environ["EBAY_CLIENT_ID"], os.environ["EBAY_CLIENT_SECRET"],
+                                 campaign=campaign_id(os.environ.get("EBAY_AFFILIATE_ENABLED"),
+                                                      os.environ.get("EBAY_AFFILIATE_CAMPAIGN_ID")))
     if path := os.environ.get("PRICERADAR_AUTHORIZED_FEED"):
         providers["authorized"] = LocalCatalog("authorized", path)
     return providers

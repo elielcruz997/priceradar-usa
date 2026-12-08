@@ -108,3 +108,13 @@ test("filtering clears the pickup panel and stale results",async()=>{
   assert.equal(a.$("stores").children.length,0);
   assert.equal(a.$("metric-count").textContent,"0");
 });
+
+test("affiliate ad disclosure is adjacent to flagged eBay link only",async()=>{
+  const a=boot([{offers:[offer({affiliate:true,url:"https://www.ebay.com/itm/123456789012?campid=1234567890"}),offer({provider:"bestbuy",affiliate:true,title:"Other"})],sources:[]}]);
+  a.$("query").value="Sample";await a.submit();
+  const groups=a.$("offers").children.map(r=>r.children[4].children[0].children);
+  assert.equal(groups[0][0].textContent,"Ad · We earn from qualifying eBay purchases.");
+  assert.equal(groups[0][1].textContent,"View eBay offer (affiliate ad)");
+  assert.match(groups[0][1].rel,/sponsored/);
+  assert.equal(groups[1][0].textContent,"Open source");
+});

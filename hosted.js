@@ -177,9 +177,14 @@ function renderOffers(offers, zip) {
     const actions = el("td"), group = el("div", undefined, "offer-actions");
     actions.setAttribute("role", "cell");
     actions.className = "offer-action-cell";
-    const link = httpsLink(offer.url, "Open source");
+    const affiliate = providerKey(offer.provider) === "ebay" && offer.affiliate === true;
+    const link = httpsLink(offer.url, affiliate ? "View eBay offer (affiliate ad)" : "Open source");
     if (link) {
-      link.setAttribute("aria-label", "Open original offer for " + offer.title + " (new tab)");
+      link.setAttribute("aria-label", (affiliate ? "View eBay offer (affiliate ad) for " : "Open original offer for ") + offer.title + " (new tab)");
+      if (affiliate) {
+        link.rel += " sponsored";
+        group.append(el("span", "Ad · We earn from qualifying eBay purchases.", "fine"));
+      }
       group.append(link);
     }
     if (offer.sku && zip && providerKey(offer.provider) === "bestbuy") {
