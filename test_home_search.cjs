@@ -9,7 +9,7 @@ function boot(responses=[]){
   let focused="";
   function node(tag,id=""){
     return {tag,id,children:[],dataset:{},attributes:{},events:{},value:"",checked:false,hidden:false,disabled:false,textContent:"",isConnected:true,
-      addEventListener(k,f){this.events[k]=f;},setAttribute(k,v){this.attributes[k]=v;},
+      addEventListener(k,f){this.events[k]=f;},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];},
       append(...n){this.children.push(...n);},replaceChildren(...n){this.children=n;},
       get childElementCount(){return this.children.length;},focus(){focused=id||this.textContent;},
       querySelector(){return node("summary","filter-summary");},remove(){}};
@@ -50,7 +50,15 @@ test("filter reset restores candidates and does not issue another search",async(
 test("invalid pickup stays at form and failed search clears loading state",async()=>{
   const a=boot([Error("offline")]);a.$("query").value="Sample";a.$("pickup").checked=true;await a.submit();
   assert.equal(a.calls.length,1);assert.equal(a.focused(),"zip");assert.equal(a.$("form-error").hidden,false);
-  a.$("pickup").checked=false;await a.submit();
+  assert.equal(a.$("zip").attributes["aria-invalid"],"true");
+  assert.equal(a.$("zip").attributes["aria-describedby"],"form-error");
+  a.$("query").events.input();
+  assert.equal(a.$("zip").attributes["aria-invalid"],"true");
+  a.$("pickup").checked=false;a.$("pickup").events.change();
+  assert.equal(a.$("form-error").hidden,true);
+  assert.equal(a.$("zip").attributes["aria-invalid"],undefined);
+  assert.equal(a.$("zip").attributes["aria-describedby"],undefined);
+  await a.submit();
   assert.equal(a.$("search-status").textContent,"offline");assert.equal(a.$("search-button").disabled,false);
   assert.equal(a.$("result-filters").hidden,true);
 });
