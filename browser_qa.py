@@ -43,7 +43,12 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.goto(base_url + "/")
         expect(page.locator("#beta-status")).to_contain_text("fictional", ignore_case=True)
         for theme in ("light", "dark"):
+            # theme.js binds its selector at DOMContentLoaded. A visible select
+            # can precede that event while deferred page scripts load.
+            page.wait_for_load_state("domcontentloaded")
             page.locator("#theme").select_option(theme)
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            assert page.evaluate("localStorage.getItem('priceradar-theme-v1')") == theme
             for path in PAGES:
                 link = page.locator(f'.primary-nav a[href="{path}"]')
                 link.click()
@@ -100,6 +105,8 @@ def check(browser, base_url, name, viewport, mobile=False):
         expect(page.locator("#metric-count")).to_have_text("1")
         expect(page.locator("#metric-total")).to_have_text("$279.00")
         expect(page.locator("#offers")).to_contain_text("Sample Sony")
+        expect(page.locator("#offers .lowest-total-note")).to_have_text("Demo lowest known total")
+        expect(page.locator("#more-offers")).to_be_hidden()
         # Verify accessible price names in the real browser in both layouts.
         for label in ("Item", "Shipping", "Total"):
             cell = page.locator("#offers").get_by_role("cell", name=re.compile("^" + label + ": "))

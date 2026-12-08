@@ -78,6 +78,10 @@ function closeStores(returnFocus = false) {
 }
 $("close-stores").addEventListener("click", () => closeStores(true));
 let lastOffers = [], lastZip = "", lastQuery = "";
+const PAGE_SIZE = 12;
+let visibleLimit = PAGE_SIZE;
+const matching = globalThis.PriceRadarBasket;
+
 
 async function showStores(offer, zip, trigger) {
   const stamp = ++storeGeneration;
@@ -123,7 +127,8 @@ function renderOffers(offers, zip) {
   const liveFirst = (offer) => providerKey(offer.provider) === "demo" ? 1 : 0;
   const selected = $("retailer").value;
   const exact = $("match").value === "gtin";
-  const gtin = (s) => {const v=String(s||"");return /^(?:[0-9]{8}|[0-9]{12,14})$/.test(v)&&!/^0+$/.test(v)&&[...v].reverse().reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10===0?v.padStart(14,"0"):null;};
+  const gtin = matching.gtin;
+  const likely = $("match").value === "likely";
   const wanted = gtin(lastQuery);
   const condition = $("condition-filter").value;
   const maxInput = $("max-price").value;
@@ -136,11 +141,18 @@ function renderOffers(offers, zip) {
     if (c === "new" || c === "brand new") return "new";
     return "other";
   };
-  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted) && (!condition || groupCondition(o.condition) === condition) && (max === Infinity || safePrice(o.price_cents) && o.price_cents <= max) && (!known || sum(o) !== null));
+  const scores = new Map(offers.map(o => [o, wanted ? (gtin(o.gtin) === wanted ? 1 : -1) : matching.relevance(lastQuery,o.title)]));
+  const likelyMatch = o => scores.get(o) > 0 && matching.condition(o.condition) !== "parts";
+  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted) && (!likely || likelyMatch(o)) && (!condition || groupCondition(o.condition) === condition) && (max === Infinity || safePrice(o.price_cents) && o.price_cents <= max) && (!known || sum(o) !== null));
   const order = [...filtered].sort((a, b) => liveFirst(a) - liveFirst(b)
-    || ($("sort").value === "item" ? (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity) : (sum(a) ?? Infinity) - (sum(b) ?? Infinity))
+    || ($("sort").value === "relevance" ? scores.get(b) - scores.get(a) : $("sort").value === "item" ? (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity) : (sum(a) ?? Infinity) - (sum(b) ?? Infinity))
     || (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity));
-  const rows = order.map((offer) => {
+  // Never award a lowest-price label to unavailable offers or mixed-in demo data.
+  const livePresent = order.some(o => providerKey(o.provider) !== "demo");
+  const eligible = order.filter(o => o.available !== false && (!livePresent || providerKey(o.provider) !== "demo"));
+  const totals = eligible.map(sum).filter(safePrice);
+  const bestTotal = totals.length ? Math.min(...totals) : null;
+  const rows = order.slice(0,visibleLimit).map((offer) => {
     const row = el("tr");
     row.setAttribute("role", "row");
     const title = el("td");
@@ -155,6 +167,7 @@ function renderOffers(offers, zip) {
       const img = el("img");
       img.alt = "";
       img.loading = "lazy";
+      img.decoding = "async";
       img.referrerPolicy = "no-referrer";
       img.addEventListener("load", () => thumb.replaceChildren(img), {once:true});
       img.src = offer.image_url;
@@ -164,6 +177,13 @@ function renderOffers(offers, zip) {
     }
     const meta = el("div");
     meta.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
+    if (wanted && gtin(offer.gtin) === wanted) meta.append(el("span","Exact barcode · confirm condition","match-note"));
+    else if (wanted && gtin(offer.gtin)) meta.append(el("span","Different barcode","fine"));
+    else if (likelyMatch(offer)) meta.append(el("span","Likely match · check variant","match-note"));
+    else if (matching.condition(offer.condition) === "parts") meta.append(el("span","Parts / not working","fine"));
+    if (bestTotal !== null && sum(offer) === bestTotal && eligible.includes(offer)) {
+      meta.append(el("span",providerKey(offer.provider) === "demo" ? "Demo lowest known total" : "Lowest known total · visible candidates","lowest-total-note"));
+    }
     const feedback = offer.seller_feedback;
     if (feedback && providerKey(offer.provider) === "ebay") {
       const parts = [];
@@ -211,9 +231,12 @@ function renderOffers(offers, zip) {
   });
   const lowest = values => values.length ? money(Math.min(...values)) : "—";
   $("metric-count").textContent = String(order.length);
-  $("metric-item").textContent = lowest(order.map(o => o.price_cents).filter(safePrice));
-  $("metric-total").textContent = lowest(order.map(sum).filter(safePrice));
-  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : offers.length && !rows.length ? "No candidates match these filters." : "";
+  $("metric-item").textContent = lowest(eligible.map(o => o.price_cents).filter(safePrice));
+  $("metric-total").textContent = lowest(totals);
+  $("more-offers").hidden = order.length <= PAGE_SIZE;
+  $("shown-offers").textContent = order.length > PAGE_SIZE ? "Showing " + rows.length + " of " + order.length + " filtered offers" : "";
+  $("show-more").hidden = rows.length >= order.length;
+  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : likely ? (rows.length ? "Likely matches use title or barcode signals, not verified identical products. All candidates remain available in the match filter." : "No likely matches. Choose All candidates to review listings manually.") : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
   $("reset-filters").hidden = !offers.length || !hasActiveFilters();
@@ -229,8 +252,18 @@ function resetFilters() {
   $("known-total").checked = false;
   $("sort").value = "total";
   closeStores();
+  visibleLimit = PAGE_SIZE;
   renderOffers(lastOffers, lastZip);
 }
+$("show-more").addEventListener("click", () => {
+  const previous = visibleLimit;
+  visibleLimit += PAGE_SIZE;
+  closeStores();
+  renderOffers(lastOffers, lastZip);
+  // Move focus to the first newly shown offer, including on the final page.
+  const next = $("offers").children[previous];
+  if (next) { next.setAttribute("tabindex","-1"); next.focus(); }
+});
 let invalidSearchField = null;
 function formError(message, field) {
   if (invalidSearchField) {
@@ -275,7 +308,7 @@ $("search-form").addEventListener("submit", async (event) => {
   }
   closeStores();
   showSources([]);
-  lastOffers = []; lastZip = zip; lastQuery = q;
+  lastOffers = []; lastZip = zip; lastQuery = q; visibleLimit = PAGE_SIZE;
   renderOffers([], zip);
   $("search-button").disabled = true;
   $("search-button").textContent = "Searching…";
@@ -312,6 +345,7 @@ $("search-form").addEventListener("submit", async (event) => {
 
 
 for (const id of filterIds) $(id).addEventListener("change", () => {
+  visibleLimit = PAGE_SIZE;
   closeStores();
   renderOffers(lastOffers, lastZip);
 });
