@@ -140,7 +140,7 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator('.primary-nav a[href="/planner.html"]').click()
         line = page.locator(".planner-line").first
         line.get_by_label("Product / exact variant").fill("Sample milk")
-        line.get_by_label("Total contents per package").fill("1 gal")
+        line.get_by_label("Total contents per package", exact=True).fill("1 gal")
         line.get_by_label("I verified the total contents per package").check()
         line.get_by_label("USD per package").nth(0).fill("3.49")
         line.get_by_label("USD per package").nth(1).fill("4.99")
