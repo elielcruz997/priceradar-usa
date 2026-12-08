@@ -14,8 +14,8 @@ function clearResults(){
   for(const id of ["basket-summary","basket-detail","basket-picked","basket-picked-total"])$(id).replaceChildren();
   $("show-other").checked=false;
 }
-function safeLink(value){
-  try{const u=new URL(value);if(u.protocol==="https:"&&!u.username&&!u.password){const a=el("a","View offer");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";return a;}}catch{}
+function safeLink(value,affiliate=false){
+  try{const u=new URL(value);if(u.protocol==="https:"&&!u.username&&!u.password){const a=el("a",affiliate?"View eBay offer (affiliate ad)":"View offer");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer"+(affiliate?" sponsored":"");return a;}}catch{}
   return null;
 }
 function updatePicked(){
@@ -55,8 +55,9 @@ function offerCard(c,i){
     if(Number.isSafeInteger(f.score))parts.push("feedback score "+f.score.toLocaleString("en-US"));
     if(parts.length)meta.append(el("p","eBay seller · "+parts.join(" · "),"fine"));
   }
-  const actions=el("div",undefined,"offer-actions"), link=o.provider==="demo"?null:safeLink(o.url);
-  if(link)actions.append(link);
+  const affiliate=o.provider==="ebay"&&o.affiliate===true;
+  const actions=el("div",undefined,"offer-actions"), link=o.provider==="demo"?null:safeLink(o.url,affiliate);
+  if(link){if(affiliate)actions.append(el("span","Ad · We earn from qualifying eBay purchases.","fine"));actions.append(link);}
   const select=el("button","Select offer");select.type="button";select.dataset.offerKey=offerKey(c);select.dataset.line=String(i);select.setAttribute("aria-pressed","false");
   select.addEventListener("click",()=>{
     if([...picked].some(([j,x])=>j!==i&&offerKey(x)===offerKey(c)))return;
@@ -134,7 +135,9 @@ function draw(lines,zip,selected,mode){
     row.choices.forEach((choice,i)=>{
       const item=el("li",lines[i].query+" · "+(choice?choice.offer.title+" — "+money(choice.total):"No comparable offer"));
       if(choice&&choice.offer.url&&row.provider!=="demo"){
-        try{const u=new URL(choice.offer.url);if(u.protocol==="https:"&&!u.username&&!u.password){const a=el("a"," View offer");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}}catch{}
+        const affiliate=row.provider==="ebay"&&choice.offer.affiliate===true;
+        const link=safeLink(choice.offer.url,affiliate);
+        if(link){if(affiliate)item.append(el("span"," · Ad · We earn from qualifying eBay purchases. ","fine"));item.append(link);}
       }
       list.append(item);
     });card.append(list);summary.append(card);
