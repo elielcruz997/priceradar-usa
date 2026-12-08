@@ -1,5 +1,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import unittest
@@ -61,9 +62,17 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(status[1]["Cache-Control"], "no-store")
                 self.assertIn("script-src 'self'", status[1]["Content-Security-Policy"])
                 self.assertTrue(body)
-    def test_v014_home_structure(self):
+    def test_release_labels_match_version(self):
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(version, r"^[0-9]+\.[0-9]+(?:\.[0-9]+)?$")
+        for filename in PAGES.values():
+            with self.subTest(page=filename):
+                html = (ROOT / filename).read_text(encoding="utf-8")
+                self.assertEqual(re.findall(r"PRIVATE BETA · v([0-9.]+) · US / USD", html), [version])
+                self.assertEqual(re.findall(r"<footer>PriceRadar USA ([0-9.]+) ·", html), [version])
+
+    def test_home_structure(self):
         html = (ROOT / "hosted.html").read_text(encoding="utf-8")
-        self.assertIn("PriceRadar USA 0.14", html)
         self.assertLess(html.index('id="search-form"'), html.index('id="search-results"'))
         self.assertLess(html.index('id="search-results"'), html.index('class="tool-section"'))
         self.assertIn('id="form-error" role="alert"', html)
