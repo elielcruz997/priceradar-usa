@@ -87,6 +87,15 @@ def check(browser, base_url, name, viewport, mobile=False):
         else:
             expect(page.locator("#offers .mobile-price-label").first).to_be_hidden()
         page.locator("#result-filters summary").click()
+        if mobile:
+            for selector in ("#retailer", "#match", "#condition-filter", "#max-price", "#sort"):
+                control = page.locator(selector)
+                bounds = control.bounding_box()
+                label = control.locator("..").bounding_box()
+                assert bounds["height"] >= 44, f"{name}: small filter {selector}"
+                assert abs(bounds["width"] - label["width"]) <= 2, f"{name}: narrow filter {selector}"
+            assert page.locator("#known-total").locator("..").bounding_box()["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.locator("#retailer").select_option("bestbuy")
         expect(page.locator("#metric-count")).to_have_text("0")
         expect(page.locator("#offer-wrap")).to_be_hidden()

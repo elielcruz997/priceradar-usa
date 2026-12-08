@@ -182,3 +182,10 @@ input:not([type=checkbox])::placeholder{color:var(--muted);opacity:1}
 #stores-title{scroll-margin-top:16px}
 #stores-context{margin-top:8px}
 #close-stores{min-height:44px}
+
+/* Full-width mobile filter controls keep the entire row easy to tap. */
+@media(max-width:650px){
+ .result-filters .filters select,.result-filters .filters input:not([type=checkbox]){width:100%;min-height:44px;box-sizing:border-box}
+ .result-filters .filters .checkbox{width:100%;min-height:44px}
+ #reset-filters{min-height:44px;width:100%}
+}
