@@ -16,8 +16,8 @@ function setup({saved=null, dark=false, blocked=false, loading=true}={}) {
   if(loading){loading=false;dom.DOMContentLoaded();}
   return {root,meta,select,stored:()=>stored,choose(v){select.value=v;selectHandlers.change();},system(v){media.matches=v;mediaHandlers.change();},storage(k,v){handlers.storage({key:k,newValue:v});}};
 }
-let p=setup({dark:true});assert.equal(p.root.dataset.theme,"dark");assert.equal(p.select.value,"system");assert.equal(p.meta.content,"#101e23");
-p.choose("light");assert.equal(p.stored(),"light");assert.equal(p.root.dataset.theme,"light");p.system(false);p.system(true);assert.equal(p.root.dataset.theme,"light");
+let p=setup({dark:true});assert.equal(p.root.dataset.theme,"dark");assert.equal(p.select.value,"system");assert.equal(p.meta.content,"#111d31");
+p.choose("light");assert.equal(p.meta.content,"#ffffff");assert.equal(p.stored(),"light");assert.equal(p.root.dataset.theme,"light");p.system(false);p.system(true);assert.equal(p.root.dataset.theme,"light");
 p.choose("dark");assert.equal(p.stored(),"dark");assert.equal(p.root.dataset.theme,"dark");
 p.choose("system");assert.equal(p.stored(),null);p.system(false);assert.equal(p.root.dataset.theme,"light");
 p=setup({saved:"dark",loading:false});assert.equal(p.root.dataset.theme,"dark");assert.equal(p.select.value,"dark");p.storage("another-key","light");assert.equal(p.root.dataset.theme,"dark");p.storage("priceradar-theme-v1","light");assert.equal(p.root.dataset.theme,"light");p.storage(null,null);assert.equal(p.select.value,"system");

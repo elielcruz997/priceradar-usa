@@ -50,6 +50,32 @@ def check(browser, base_url, name, viewport, mobile=False):
                 expect(page.locator(".primary-nav a[aria-current=page]")).to_have_attribute("href", path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
                 expect(page.locator("main h1")).to_be_visible()
+                # Validate actual painted palette and WCAG text contrast.
+                palette = page.evaluate("""() => {
+                    const css = (selector, property) => getComputedStyle(document.querySelector(selector))[property];
+                    const ratio = (a,b) => {
+                        const luminance = value => value.match(/\\d+(?:\\.\\d+)?/g).slice(0,3).map(Number)
+                            .map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4)
+                            .reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+                        const x=luminance(a),y=luminance(b);
+                        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+                    };
+                    const active=".primary-nav a[aria-current=page]";
+                    return {body:css("body","backgroundColor"),header:css(".site-header","backgroundColor"),
+                      panel:css(".panel","backgroundColor"),accent:getComputedStyle(document.documentElement).getPropertyValue("--green").trim(),
+                      ratios:[ratio(css("body","color"),css("body","backgroundColor")),
+                              ratio(css(".brand","color"),css(".site-header","backgroundColor")),
+                              ratio(css(".brand small","color"),css(".site-header","backgroundColor")),
+                              ratio(css(active,"color"),css(active,"backgroundColor")),
+                              ratio(css(".theme-control select","color"),css(".theme-control select","backgroundColor"))]};
+                }""")
+                assert palette["body"] == ("rgb(240, 244, 249)" if theme == "light" else "rgb(11, 18, 32)"), palette
+                assert palette["header"] == ("rgb(255, 255, 255)" if theme == "light" else "rgb(17, 29, 49)"), palette
+                assert palette["panel"] == ("rgb(255, 255, 255)" if theme == "light" else "rgb(23, 36, 58)"), palette
+                assert palette["accent"] == ("#2563eb" if theme == "light" else "#93b4ff"), palette
+                assert min(palette["ratios"]) >= 4.5, (name, path, theme, palette)
+                expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#ffffff" if theme == "light" else "#111d31")
+
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{name}: horizontal overflow on {path} ({theme})"
                 if mobile:
                     nav = page.locator(".primary-nav")
