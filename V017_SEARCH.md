@@ -1,0 +1,3 @@
+# Search comparison usability
+
+Initial rendering limited to 12 filtered candidates, with accessible Show more in batches of 12. All filtered prices and counts remain in the metrics; no additional provider calls or data persistence. Reuse basket-core title and barcode heuristics for optional likely-match filter and sorting; no claim of product identity. Known-total label includes ties and excludes reported-unavailable candidates and demo data when live candidates are present. Preserve unknown shipping, checkout tax warnings and affiliate disclosures. Larger thumbnails and asynchronous decoding. Backend already fetches providers concurrently; no claim of faster retailer network responses or measured performance improvement. No activation or permission changes.

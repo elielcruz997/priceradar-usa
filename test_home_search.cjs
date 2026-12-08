@@ -18,7 +18,7 @@ function boot(responses=[]){
   $("sort").value="total";
   const document={getElementById:$,createElement:tag=>node(tag),createTextNode:s=>s};
   async function fetch(url){calls.push(url);if(url==="/api/status")return {ok:true,json:async()=>({demo:true,sources:["demo"]})};const value=await responses.shift();if(value instanceof Error)throw value;return {ok:true,json:async()=>value};}
-  vm.runInNewContext(code,{document,fetch,Intl,URL,URLSearchParams,location:{search:""}});
+  vm.runInNewContext(code,{document,fetch,Intl,URL,URLSearchParams,PriceRadarBasket:require("./basket-core.js"),location:{search:""}});
   return {$,calls,focused:()=>focused,submit:()=> $("search-form").events.submit({preventDefault(){}})};
 }
 const offer=(extra={})=>({provider:"ebay",title:"Sample",price_cents:1000,shipping_cents:200,condition:"New",url:"https://example.com",...extra});
@@ -117,4 +117,34 @@ test("affiliate ad disclosure is adjacent to flagged eBay link only",async()=>{
   assert.equal(groups[0][1].textContent,"View eBay offer (affiliate ad)");
   assert.match(groups[0][1].rel,/sponsored/);
   assert.equal(groups[1][0].textContent,"Open source");
+});
+
+function labels(row){return row.children[0].children[0].children[1].children.map(n=>n.textContent);}
+test("known total label handles ties, unavailable, unknown shipping and demo isolation",async()=>{
+  const a=boot([{offers:[offer({title:"Sample A",price_cents:900}),offer({title:"Sample B",price_cents:1000,shipping_cents:100}),offer({title:"Unavailable",price_cents:10,available:false}),offer({title:"Unknown",price_cents:5,shipping_cents:null}),offer({provider:"demo",price_cents:1,shipping_cents:0})],sources:[]}]);
+  a.$("query").value="Sample";await a.submit();
+  assert.equal(a.$("metric-total").textContent,"$11.00");
+  const winners=a.$("offers").children.filter(r=>labels(r).includes("Lowest known total · visible candidates"));
+  assert.equal(winners.length,2);
+  assert.ok(winners.every(r=>labels(r).some(x=>/^Sample [AB]$/.test(x))));
+});
+test("likely matches reject explicit wrong iPhone variant and accessories without hiding all candidates by default",async()=>{
+  const a=boot([{offers:[offer({title:"iPhone 15 Pro 128GB"}),offer({title:"iPhone 15 Plus 128GB"}),offer({title:"Protective case for iPhone 15 Pro"})],sources:[]}]);
+  a.$("query").value="iPhone 15 Pro 128GB";await a.submit();
+  assert.equal(a.$("metric-count").textContent,"3");
+  a.$("match").value="likely";a.$("match").events.change();
+  assert.equal(a.$("metric-count").textContent,"1");
+  assert.ok(labels(a.$("offers").children[0]).includes("Likely match · check variant"));
+  a.$("reset-filters").events.click();assert.equal(a.$("metric-count").textContent,"3");
+  assert.equal(a.calls.length,2);
+});
+test("bounded rendering keeps all filtered prices and reveals more without new retailer calls",async()=>{
+  const offers=Array.from({length:29},(_,i)=>offer({title:"Sample "+i,price_cents:100+i,shipping_cents:0}));
+  const a=boot([{offers,sources:[]}]);a.$("query").value="Sample";await a.submit();
+  assert.equal(a.$("metric-count").textContent,"29");assert.equal(a.$("offers").children.length,12);
+  assert.equal(a.$("shown-offers").textContent,"Showing 12 of 29 filtered offers");
+  a.$("show-more").events.click();assert.equal(a.$("offers").children.length,24);
+  a.$("show-more").events.click();assert.equal(a.$("offers").children.length,29);
+  assert.equal(a.$("show-more").hidden,true);assert.equal(a.calls.length,2);
+  a.$("sort").value="item";a.$("sort").events.change();assert.equal(a.$("offers").children.length,12);
 });

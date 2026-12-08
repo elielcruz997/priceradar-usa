@@ -207,3 +207,12 @@ button.secondary{background:var(--surface);color:var(--ink);border-color:var(--c
 .tag,:root[data-theme="dark"] .tag{background:var(--tag-bg);color:var(--tag-ink)}
 .skip{background:var(--surface);color:var(--green)}
 @media(max-width:650px){.site-header .primary-nav a,.site-header .primary-nav a:last-child{background:transparent;color:var(--muted);border-color:transparent}.site-header .primary-nav a[aria-current="page"]{background:var(--tag-bg);color:var(--tag-ink);border-color:var(--line)}}
+
+/* Search comparison: distinct evidence labels, readable photos and bounded initial render. */
+.home-main .product-thumb{flex-basis:96px;height:96px}
+.home-main .product-thumb .fine{font-size:12px;text-align:center;padding:3px}
+.match-note,.lowest-total-note{display:table;margin-top:5px;padding:3px 7px;border-radius:6px;font-size:12px;font-weight:650;line-height:1.4;color:var(--tag-ink);background:var(--tag-bg);max-width:100%;overflow-wrap:anywhere}
+.lowest-total-note{font-weight:750;border:1px solid var(--control-border)}
+.more-offers{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin:16px 0}
+.more-offers button{min-height:44px}
+@media(max-width:650px){.home-main .product-thumb{flex-basis:68px;height:68px}.more-offers button{width:100%}.more-offers{gap:6px}}

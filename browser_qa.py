@@ -100,6 +100,8 @@ def check(browser, base_url, name, viewport, mobile=False):
         expect(page.locator("#metric-count")).to_have_text("1")
         expect(page.locator("#metric-total")).to_have_text("$279.00")
         expect(page.locator("#offers")).to_contain_text("Sample Sony")
+        expect(page.locator("#offers .lowest-total-note")).to_have_text("Demo lowest known total")
+        expect(page.locator("#more-offers")).to_be_hidden()
         # Verify accessible price names in the real browser in both layouts.
         for label in ("Item", "Shipping", "Total"):
             cell = page.locator("#offers").get_by_role("cell", name=re.compile("^" + label + ": "))
