@@ -25,3 +25,6 @@ jobs:
           python -m playwright install --with-deps chromium webkit
       - name: Run real browsers against isolated demo
         run: python browser_qa.py
+
+      - name: Run fictional grocery interface checks
+        run: python kroger_preview_qa.py

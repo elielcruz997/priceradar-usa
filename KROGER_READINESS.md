@@ -11,3 +11,6 @@ Source: operator-provided Locations API 1.2.3 and Products API 1.3.0 OpenAPI doc
 - Public API acceptable use restricts cross-retailer comparison and retention of customer-derived data. Obtain explicit written permission covering intended use, and independently review current terms at https://developer.kroger.com/terms. Technical access or an API token is not that permission.
 
 The offline contract is not imported by the hosted application, performs no HTTP requests, uses no credentials, and does not store or display retailer data. Tests contain synthetic inputs only. No configuration or production activation until permission, applicable license, rate limits, security and end-to-end gates have been verified.
+
+## Local fictional interface
+Run `python kroger_preview.py` and open `http://127.0.0.1:8766`. Try ZIP 45044, choose a fictional store, and search milk or apples. This loopback-only prototype is not a hosted asset or live retailer integration. No real API data, credentials, or persistent storage. Unit estimates remain separate from package prices. Browser QA runs desktop and 320px mobile Chromium/WebKit. Do not deploy or enable retailer connections without the release and permission gates above.
