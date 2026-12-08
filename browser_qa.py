@@ -1,0 +1,126 @@
+"""Real-browser release smoke checks; no production credentials or network lookups."""
+import os
+import secrets
+import threading
+from wsgiref.simple_server import make_server
+
+# Set before importing the application. No live provider or account service.
+os.environ["PRICERADAR_DEMO"] = "1"
+os.environ["PRICERADAR_BETA_PASSWORD"] = secrets.token_urlsafe(32)
+os.environ.pop("SUPABASE_URL", None)
+os.environ.pop("SUPABASE_PUBLISHABLE_KEY", None)
+
+from hosted import application
+from playwright.sync_api import sync_playwright, expect
+
+PAGES = ("/", "/history.html", "/planner.html", "/basket.html", "/account.html")
+
+
+def check(browser, base_url, name, viewport, mobile=False):
+    context = browser.new_context(
+        viewport=viewport, is_mobile=mobile, has_touch=mobile,
+        device_scale_factor=2 if mobile else 1,
+        http_credentials={"username": "beta",
+                          "password": os.environ["PRICERADAR_BETA_PASSWORD"],
+                          "origin": base_url},
+        reduced_motion="reduce",
+        color_scheme="dark",
+    )
+    # Prevent any external image/API access, even if a future page changes.
+    def restrict(route):
+        if route.request.url.startswith(base_url + "/"):
+            route.continue_()
+        else:
+            route.abort()
+    context.route("**/*", restrict)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        # Visit all five pages via the actual navigation links. Check layout,
+        # active state and light/dark theme persistence, not just HTML markup.
+        page.goto(base_url + "/")
+        expect(page.locator("#beta-status")).to_contain_text("fictional", ignore_case=True)
+        for theme in ("light", "dark"):
+            page.locator("#theme").select_option(theme)
+            for path in PAGES:
+                link = page.locator(f'.primary-nav a[href="{path}"]')
+                link.click()
+                expect(page.locator(".primary-nav a[aria-current=page]")).to_have_attribute("href", path)
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                expect(page.locator("main h1")).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{name}: horizontal overflow on {path} ({theme})"
+                if mobile:
+                    nav = page.locator(".primary-nav")
+                    assert nav.evaluate("(el) => getComputedStyle(el).position") == "fixed"
+                    assert link.bounding_box()["height"] >= 44, f"{name}: undersized navigation target"
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                    assert nav.bounding_box()["y"] >= 0
+                    assert nav.bounding_box()["y"] + nav.bounding_box()["height"] <= viewport["height"] + 1
+            expect(page.locator("#account-status")).to_contain_text("not connected")
+            expect(page.locator("#auth-panel")).to_be_hidden()
+            page.locator('.primary-nav a[href="/"]').click()
+
+        # Actual HTTP request to the local fictional provider; no mocked
+        # response for search, and no data from real retailers.
+        page.locator("#query").fill("Sony")
+        page.locator("#search-button").click()
+        expect(page.locator("#search-status")).to_contain_text("fictional demo")
+        expect(page.locator("#metric-count")).to_have_text("1")
+        expect(page.locator("#metric-total")).to_have_text("$279.00")
+        expect(page.locator("#offers")).to_contain_text("Sample Sony")
+        expect(page.locator("#results-title")).to_be_focused()
+        if mobile:
+            expect(page.locator("#offers .mobile-price-label").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{name}: search overflow"
+        else:
+            expect(page.locator("#offers .mobile-price-label").first).to_be_hidden()
+        page.locator("#result-filters summary").click()
+        page.locator("#retailer").select_option("bestbuy")
+        expect(page.locator("#metric-count")).to_have_text("0")
+        expect(page.locator("#offer-wrap")).to_be_hidden()
+        page.locator("#reset-filters").click()
+        expect(page.locator("#metric-count")).to_have_text("1")
+        expect(page.locator("#offer-wrap")).to_be_visible()
+        # Validate ZIP locally, without a new retailer call.
+        page.locator("#pickup").check()
+        page.locator("#search-button").click()
+        expect(page.locator("#form-error")).to_contain_text("five-digit US ZIP")
+        expect(page.locator("#zip")).to_be_focused()
+        assert not errors, f"{name}: page errors: {errors}"
+        print(f"PASS {name}: both themes, five-page navigation, demo search, filters, ZIP validation", flush=True)
+    finally:
+        context.close()
+
+
+def main():
+    with make_server("127.0.0.1", 0, application) as server:
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as pw:
+                # Confirm the real WSGI server is protected without credentials.
+                request = pw.request.new_context()
+                try:
+                    assert request.get(base_url + "/health").status == 200
+                    assert request.get(base_url + "/").status == 401
+                    assert request.get(base_url + "/hosted.js").status == 401
+                finally:
+                    request.dispose()
+                for engine in (pw.chromium, pw.webkit):
+                    browser = engine.launch(headless=True)
+                    try:
+                        check(browser, base_url, engine.name + " desktop",
+                              {"width": 1280, "height": 900})
+                        check(browser, base_url, engine.name + " phone",
+                              {"width": 390, "height": 844}, mobile=True)
+                    finally:
+                        browser.close()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    main()
