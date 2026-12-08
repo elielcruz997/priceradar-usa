@@ -165,6 +165,8 @@ def main():
                               {"width": 1280, "height": 900})
                         check(browser, base_url, engine.name + " phone",
                               {"width": 390, "height": 844}, mobile=True)
+                        check(browser, base_url, engine.name + " narrow phone",
+                              {"width": 320, "height": 568}, mobile=True)
                     finally:
                         browser.close()
         finally:
