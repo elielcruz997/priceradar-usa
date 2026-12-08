@@ -99,7 +99,17 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator("#retailer").select_option("bestbuy")
         expect(page.locator("#metric-count")).to_have_text("0")
         expect(page.locator("#offer-wrap")).to_be_hidden()
-        page.locator("#reset-filters").click()
+        reset = page.locator("#reset-filters")
+        expect(reset).to_be_visible()
+        if mobile:
+            assert reset.bounding_box()["height"] >= 44
+            reset.tap()
+        else:
+            reset.focus()
+            reset.press("Enter")
+        expect(reset).to_be_hidden()
+        expect(page.locator("#result-filters summary")).to_be_focused()
+        expect(page.locator("#retailer")).to_have_value("")
         expect(page.locator("#metric-count")).to_have_text("1")
         expect(page.locator("#offer-wrap")).to_be_visible()
         # Validate ZIP locally, without a new retailer call.
