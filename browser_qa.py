@@ -98,6 +98,26 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator("#search-button").click()
         expect(page.locator("#form-error")).to_contain_text("five-digit US ZIP")
         expect(page.locator("#zip")).to_be_focused()
+        expect(page.locator("#zip")).to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#zip")).to_have_accessible_description(
+            "Enter a five-digit US ZIP code to look for pickup or shipping.")
+        # Editing an unrelated field must not clear the ZIP error.
+        page.locator("#query").fill("Sony headphones")
+        expect(page.locator("#zip")).to_have_attribute("aria-invalid", "true")
+        page.locator("#zip").fill("55423")
+        expect(page.locator("#form-error")).to_be_hidden()
+        expect(page.locator("#zip")).not_to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#zip")).not_to_have_attribute("aria-describedby", "form-error")
+        # A whitespace-only product passes native length checks but not trim validation.
+        page.locator("#query").fill("  ")
+        page.locator("#search-button").click()
+        expect(page.locator("#query")).to_be_focused()
+        expect(page.locator("#query")).to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#query")).to_have_accessible_description(
+            "Enter a product name or GTIN (2–100 characters).")
+        page.locator("#query").fill("Sony")
+        expect(page.locator("#form-error")).to_be_hidden()
+        expect(page.locator("#query")).not_to_have_attribute("aria-invalid", "true")
         assert not errors, f"{name}: page errors: {errors}"
         print(f"PASS {name}: both themes, five-page navigation, demo search, filters, ZIP validation", flush=True)
     finally:

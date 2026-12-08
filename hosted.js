@@ -226,11 +226,29 @@ function resetFilters() {
   closeStores();
   renderOffers(lastOffers, lastZip);
 }
+let invalidSearchField = null;
 function formError(message, field) {
+  if (invalidSearchField) {
+    $(invalidSearchField).removeAttribute("aria-invalid");
+    $(invalidSearchField).removeAttribute("aria-describedby");
+  }
+  invalidSearchField = field || null;
   $("form-error").textContent = message;
   $("form-error").hidden = !message;
-  if (field) $(field).focus();
+  if (field) {
+    $(field).setAttribute("aria-invalid", "true");
+    $(field).setAttribute("aria-describedby", "form-error");
+    $(field).focus();
+  }
 }
+for (const id of ["query", "zip"]) {
+  $(id).addEventListener("input", () => {
+    if (invalidSearchField === id) formError("");
+  });
+}
+$("pickup").addEventListener("change", () => {
+  if (invalidSearchField === "zip" && !$("pickup").checked && !$("zip").value.trim()) formError("");
+});
 $("reset-filters").addEventListener("click", () => {
   resetFilters();
   $("result-filters").querySelector("summary").focus();
