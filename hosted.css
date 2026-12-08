@@ -170,8 +170,12 @@ input:not([type=checkbox])::placeholder{color:var(--muted);opacity:1}
  .primary-nav .nav-short{display:block}
 }
 @media(max-width:340px){.site-header .primary-nav a{font-size:10px}}
-/* Keep focused input controls unobscured while a phone keyboard is in use. */
-@media(max-width:650px){body:has(input:focus,textarea:focus,select:focus) .primary-nav{position:static;grid-column:1/-1;box-shadow:none;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px}}
+/* Do not change document layout on input focus or blur: a moving header
+   can displace submit buttons during a tap. Leave room for the bottom bar. */
+@media(max-width:650px){
+ input,select,textarea,button,summary,a{scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 /* Keep the pickup heading and return action usable on narrow screens. */
 #store-panel .section-heading{align-items:center;gap:8px}

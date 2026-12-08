@@ -64,7 +64,11 @@ def check(browser, base_url, name, viewport, mobile=False):
         # Actual HTTP request to the local fictional provider; no mocked
         # response for search, and no data from real retailers.
         page.locator("#query").fill("Sony")
-        page.locator("#search-button").click()
+        if mobile:
+            assert page.locator(".primary-nav").evaluate("(el) => getComputedStyle(el).position") == "fixed", f"{name}: navigation moved while typing"
+            page.locator("#search-button").tap()
+        else:
+            page.locator("#search-button").click()
         expect(page.locator("#search-status")).to_contain_text("fictional demo")
         expect(page.locator("#metric-count")).to_have_text("1")
         expect(page.locator("#metric-total")).to_have_text("$279.00")
