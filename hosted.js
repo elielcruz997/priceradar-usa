@@ -149,9 +149,11 @@ function renderOffers(offers, zip) {
     if (c === "new" || c === "brand new") return "new";
     return "other";
   };
-  const scores = new Map(offers.map(o => [o, wanted ? (gtin(o.gtin) === wanted ? 1 : -1) : matching.relevance(lastQuery,o.title)]));
+  const ambiguous = o => matching.ambiguousVariant(o.title);
+  const exactMatch = o => Boolean(wanted && gtin(o.gtin) === wanted && !ambiguous(o));
+  const scores = new Map(offers.map(o => [o, ambiguous(o) ? -1 : wanted ? (exactMatch(o) ? 1 : -1) : matching.relevance(lastQuery,o.title)]));
   const likelyMatch = o => scores.get(o) > 0 && matching.condition(o.condition) !== "parts";
-  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || wanted && gtin(o.gtin) === wanted) && (!likely || likelyMatch(o)) && (!condition || groupCondition(o.condition) === condition) && (max === Infinity || safePrice(o.price_cents) && o.price_cents <= max) && (!known || sum(o) !== null));
+  const filtered = offers.filter(o => (!selected || providerKey(o.provider) === selected) && (!exact || exactMatch(o)) && (!likely || likelyMatch(o)) && (!condition || groupCondition(o.condition) === condition) && (max === Infinity || safePrice(o.price_cents) && o.price_cents <= max) && (!known || sum(o) !== null));
   const order = [...filtered].sort((a, b) => liveFirst(a) - liveFirst(b)
     || ($("sort").value === "relevance" ? scores.get(b) - scores.get(a) : $("sort").value === "item" ? (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity) : (sum(a) ?? Infinity) - (sum(b) ?? Infinity))
     || (safePrice(a.price_cents) ? a.price_cents : Infinity) - (safePrice(b.price_cents) ? b.price_cents : Infinity));
@@ -185,8 +187,9 @@ function renderOffers(offers, zip) {
     }
     const meta = el("div");
     meta.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
-    if (wanted && gtin(offer.gtin) === wanted) meta.append(el("span","Exact barcode · confirm condition","match-note"));
-    else if (wanted && gtin(offer.gtin)) meta.append(el("span","Different barcode","fine"));
+    if (ambiguous(offer)) meta.append(el("span","Multiple variants indicated · confirm exact item","fine"));
+    if (exactMatch(offer)) meta.append(el("span","Exact barcode · confirm condition","match-note"));
+    else if (wanted && gtin(offer.gtin) && gtin(offer.gtin) !== wanted) meta.append(el("span","Different barcode","fine"));
     else if (likelyMatch(offer)) meta.append(el("span","Likely match · check variant","match-note"));
     else if (matching.condition(offer.condition) === "parts") meta.append(el("span","Parts / not working","fine"));
     if (bestTotal !== null && sum(offer) === bestTotal && eligible.includes(offer)) {
@@ -244,7 +247,7 @@ function renderOffers(offers, zip) {
   $("more-offers").hidden = order.length <= PAGE_SIZE;
   $("shown-offers").textContent = order.length > PAGE_SIZE ? "Showing " + rows.length + " of " + order.length + " filtered offers" : "";
   $("show-more").hidden = rows.length >= order.length;
-  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : likely ? (rows.length ? "Likely matches use title or barcode signals, not verified identical products. All candidates remain available in the match filter." : "No likely matches. Choose All candidates to review listings manually.") : offers.length && !rows.length ? "No candidates match these filters." : "";
+  $("filter-note").textContent = exact && !wanted ? "Enter a GTIN barcode to use exact matching." : exact && wanted && !rows.length ? "No verified barcode matches displayed. Listings may omit barcodes or indicate multiple variants. Choose All candidates to review unverified results, or search by product name. Confirm package size and quantity." : likely ? (rows.length ? "Likely matches use title or barcode signals, not verified identical products. Listings indicating multiple variants are excluded. All candidates remain available in the match filter." : "No likely matches. Choose All candidates to review listings manually.") : offers.length && !rows.length ? "No candidates match these filters." : "";
   $("offers").replaceChildren(...rows);
   $("offer-wrap").hidden = !rows.length;
   $("reset-filters").hidden = !offers.length || !hasActiveFilters();
@@ -368,7 +371,7 @@ if(savedQuery&&/^(?:[0-9]{8}|[0-9]{12,14})$/.test(savedQuery)){
   $("query").value=savedQuery;
   if(prefillParams.get("exact")==="1"){
     $("match").value="gtin";
-    status("search-status","Barcode prefilled. Enter an optional US ZIP and click Find prices. Only offers with a verified matching barcode will be displayed.");
+    status("search-status","Barcode prefilled. Enter an optional US ZIP and click Find prices. Only offers with a matching barcode and no detected multiple-variant wording will be displayed.");
   }
 }else if(prefillParams.get("candidate")==="1"&&savedQuery&&savedQuery.length>=2&&savedQuery.length<=100&&!/[\x00-\x1f\x7f]/.test(savedQuery)){
   $("query").value=savedQuery;

@@ -148,3 +148,28 @@ test("bounded rendering keeps all filtered prices and reveals more without new r
   assert.equal(a.$("show-more").hidden,true);assert.equal(a.calls.length,2);
   a.$("sort").value="item";a.$("sort").events.change();assert.equal(a.$("offers").children.length,12);
 });
+
+test("ambiguous variants remain visible as candidates but are excluded from likely matches",async()=>{
+  const a=boot([{offers:[offer({title:"Cereal 12 oz"}),offer({title:"Cereal 12 oz or 16 oz"}),offer({title:"Choose your size cereal"})],sources:[]}]);
+  a.$("query").value="Cereal";await a.submit();
+  assert.equal(a.$("metric-count").textContent,"3");
+  assert.ok(labels(a.$("offers").children[1]).includes("Multiple variants indicated · confirm exact item"));
+  assert.ok(!labels(a.$("offers").children[1]).includes("Likely match · check variant"));
+  a.$("match").value="likely";a.$("match").events.change();
+  assert.equal(a.$("metric-count").textContent,"1");
+  a.$("reset-filters").events.click();assert.equal(a.$("metric-count").textContent,"3");
+  assert.equal(a.calls.length,2);
+});
+test("reported barcode does not override ambiguous variant wording",async()=>{
+  const gtin="012345600012";
+  const a=boot([{offers:[offer({title:"Cereal 12 oz or 16 oz",gtin}),offer({title:"Cereal 12 oz",gtin:"00012345600012"}),offer({title:"Different cereal",gtin:"4006381333931"})],sources:[]}]);
+  a.$("query").value=gtin;await a.submit();
+  assert.equal(a.$("metric-count").textContent,"3");
+  assert.ok(!labels(a.$("offers").children[0]).includes("Exact barcode · confirm condition"));
+  a.$("match").value="gtin";a.$("match").events.change();
+  assert.equal(a.$("metric-count").textContent,"1");
+  assert.ok(labels(a.$("offers").children[0]).includes("Exact barcode · confirm condition"));
+  a.$("match").value="likely";a.$("match").events.change();
+  assert.equal(a.$("metric-count").textContent,"1");
+  assert.equal(a.calls.length,2);
+});
