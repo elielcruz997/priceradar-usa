@@ -57,8 +57,9 @@
   }
   // Enumerate the three possible store sets, charging each visited store once.
   // A plan requires a confirmed quote for every line; incomplete plans never win.
-  function optimize(rows,tripFees,budget=null,combinedTripFee=null){
+  function optimize(rows,tripFees,budget=null,combinedTripFee=null,allowSplit=false){
     if(!Array.isArray(rows)||!rows.length||rows.length>15||!Array.isArray(tripFees)||tripFees.length!==2||!tripFees.every(validCents)||(combinedTripFee!==null&&!validCents(combinedTripFee)))return null;
+    const quantities=rows.map(row=>count(row.count));
     const values=rows.map(row=>{
       const n=count(row.count);
       return [0,1].map(i=>{
@@ -73,22 +74,25 @@
         return eligible.sort((a,b)=>prices[a]-prices[b]||a-b)[0]??null;
       });
       if(choices.some(i=>i===null))continue;
-      // For a two-store comparison, require at least one line at each store.
-      // If greedy choices use only one store, move the cheapest eligible line
-      // to the other store. This is optimal because all move penalties are nonnegative.
+      const allocations=choices.map((i,j)=>i===0?[quantities[j],0]:[0,quantities[j]]);
+      // If greedy choices use one store, move the cheapest eligible whole line
+      // (default) or one identical package (explicit opt-in). All move penalties
+      // are nonnegative, so a single minimum-cost move is optimal.
       if(mask===3&&choices.every(i=>i===choices[0])){
-        if(choices.length<2)continue;
+        if(allowSplit===true?quantities.reduce((a,b)=>a+b,0)<2:choices.length<2)continue;
         const from=choices[0],to=1-from;
-        const candidates=values.map((p,j)=>({j,penalty:p[to]===null?Infinity:p[to]-p[from]}))
+        const candidates=values.map((p,j)=>({j,penalty:p[to]===null?Infinity:(p[to]-p[from])/(allowSplit===true?quantities[j]:1)}))
           .filter(c=>Number.isFinite(c.penalty)).sort((a,b)=>a.penalty-b.penalty||a.j-b.j);
         if(!candidates.length)continue;
-        choices[candidates[0].j]=to;
+        const j=candidates[0].j,moved=allowSplit===true?1:quantities[j];
+        allocations[j][from]-=moved;allocations[j][to]+=moved;
+        if(!allocations[j][from])choices[j]=to;
       }
-      const used=[...new Set(choices)].sort();
+      const used=[0,1].filter(i=>allocations.some(a=>a[i]>0));
       if(used.reduce((m,i)=>m|(1<<i),0)!==mask)continue;
-      const subtotal=choices.reduce((s,i,line)=>s+values[line][i],0);
+      const subtotal=allocations.reduce((s,a,j)=>s+a.reduce((sum,n,i)=>sum+(n?n*(values[j][i]/quantities[j]):0),0),0);
       const travel=used.length===2&&combinedTripFee!==null?combinedTripFee:used.reduce((s,i)=>s+tripFees[i],0);
-      plans.push({choices,used,subtotal,travel,total:subtotal+travel});
+      plans.push({choices,allocations,used,subtotal,travel,total:subtotal+travel});
     }
     plans.sort((a,b)=>a.total-b.total||a.used.length-b.used.length||a.used[0]-b.used[0]);
     const best=plans[0]??null, single=plans.find(p=>p.used.length===1)??null;
