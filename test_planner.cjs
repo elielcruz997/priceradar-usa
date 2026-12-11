@@ -53,3 +53,14 @@ assert.equal(P.optimize([{...rows[0],confirmed:[true,false]},{...rows[1],confirm
 assert.equal(P.optimize([],[0,0]),null);
 assert.equal(P.shoppingList([{label:"Milk\nExtra",quantity:"1 gal",count:"2",prices:["3.49","4.99"]}]),"2 × Milk Extra — 1 gal");
 assert.equal(P.shoppingList([{label:"",count:"1"},{label:"Milk",count:"0"}]),"");
+
+// Metric comparison bases and positive sub-cent display.
+assert.deepEqual(P.unitPrice(300,"500 g",true,"kg"),{cents:600,unit:"kg"});
+assert.deepEqual(P.unitPrice(300,"750 ml",true,"oz","l"),{cents:400,unit:"l"});
+assert.equal(P.unitPrice(300,"500 g",false,"kg"),null);
+assert.equal(P.unitPrice(300,"2 x 500 g",true,"kg"),null);
+assert.equal(P.unitPrice(300,"6 ct",true,"kg","l").unit,"item");
+assert.equal(P.formatUnitPrice({cents:0.1,unit:"item"}),"Less than $0.01 / item");
+assert.equal(P.formatUnitPrice({cents:0,unit:"item"}),"$0.00 / item");
+assert.equal(P.formatUnitPrice({cents:12.345,unit:"oz"}),"$0.1235 / oz");
+assert.equal(P.formatUnitPrice(null),null);
