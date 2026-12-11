@@ -85,6 +85,9 @@ for(let scenario=0;scenario<729;scenario++){
     const result=P.optimize(sample,fees);
     assert.deepEqual(Object.fromEntries(result.plans.map(p=>[p.used.join(","),p.total])),Object.fromEntries(expected));
     assert.equal(result.best?.total??null,expected.size?Math.min(...expected.values()):null);
+    const single=Math.min(expected.get("0")??Infinity,expected.get("1")??Infinity);
+    const threshold=Number.isFinite(single)&&expected.has("0,1")?single-(expected.get("0,1")-fees[0]-fees[1]):null;
+    assert.equal(result.twoStoreBreakEven,threshold);
   }
 }
 assert.equal(P.optimize([rows[0]],[0,0]).plans.some(p=>p.used.length===2),false);
@@ -105,3 +108,13 @@ assert.equal(P.optimize(rows,[200,200],null,null).best.total,1000);
 assert.equal(P.optimize([rows[0]],[200,200],null,0).best.total,800);
 for(const invalid of [-1,0.5,NaN,Infinity,"0",100000001])assert.equal(P.optimize(rows,[200,200],null,invalid),null);
 console.log("Combined trip cost tests passed");
+
+assert.equal(P.optimize(rows,[0,0]).twoStoreBreakEven,100);
+assert.equal(P.optimize(rows,[200,200],null,50).twoStoreBreakEven,300);
+assert.equal(P.optimize(rows,[200,200],null,1000).twoStoreBreakEven,300);
+assert.equal(P.optimize(sameStore,[0,0]).twoStoreBreakEven,-200);
+assert.equal(P.optimize([rows[0]],[0,0]).twoStoreBreakEven,null);
+assert.equal(P.optimize([{...rows[0],confirmed:[true,false]},{...rows[1],confirmed:[false,true]}],[0,0]).twoStoreBreakEven,null);
+const tied=rows.map(row=>({...row,prices:["1","1"]}));
+assert.equal(P.optimize(tied,[0,0]).twoStoreBreakEven,0);
+console.log("Travel break-even tests passed");

@@ -78,6 +78,13 @@
        options.append(el("li",plan.used.map(store).join(" + ")+" — "+money(plan.total)+" (items "+money(plan.subtotal)+", trip "+money(plan.travel)+") · "+(plan===best?"Recommended":difference===0?"Same estimated total":money(difference)+" more")));
      }
      targetPlan.append(options);
+     const threshold=optimized.twoStoreBreakEven;
+     if(threshold!==null){
+       const message=threshold<0?"Even with zero combined trip cost, the two-store plan costs more than the best single-store plan."
+         :threshold===0?"A two-store trip only ties the best single-store total if its combined trip cost is zero."
+         :"Two-store break-even: "+money(threshold)+" in total trip costs. Below this amount, two stores cost less; at this amount, they tie the best single-store total.";
+       targetPlan.append(el("p",message,"fine"));
+     }
      if(!optimized.plans.some(p=>p.used.length===2))targetPlan.append(el("p","No complete two-store option using separate whole shopping lines.","fine"));
      targetPlan.append(el("p","Each item line is purchased entirely at one store; no package splitting or route estimate.","fine"));
      if(optimized.budgetRemaining!==null)targetPlan.append(el("p",money(Math.abs(optimized.budgetRemaining))+(optimized.budgetRemaining>=0?" remaining in budget":" over budget")));
