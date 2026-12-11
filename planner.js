@@ -68,6 +68,16 @@
      status.textContent="Lowest estimated total: "+money(best.total)+" · "+best.used.map(store).join(" + ");
      targetPlan.append(el("p","Items: "+money(best.subtotal)+" · Trip costs: "+money(best.travel)));
      if(optimized.savingsVsSingle!==null)targetPlan.append(el("p","Savings versus best complete single-store plan: "+money(optimized.savingsVsSingle)));
+     else targetPlan.append(el("p","No complete single-store plan to compare; savings cannot be calculated."));
+     targetPlan.append(el("h3","Complete shopping options"));
+     const options=el("ul");
+     for(const plan of optimized.plans){
+       const difference=plan.total-best.total;
+       options.append(el("li",plan.used.map(store).join(" + ")+" — "+money(plan.total)+" (items "+money(plan.subtotal)+", trip "+money(plan.travel)+") · "+(plan===best?"Recommended":difference===0?"Same estimated total":money(difference)+" more")));
+     }
+     targetPlan.append(options);
+     if(!optimized.plans.some(p=>p.used.length===2))targetPlan.append(el("p","No complete two-store option using separate whole shopping lines.","fine"));
+     targetPlan.append(el("p","Each item line is purchased entirely at one store; no package splitting or route estimate.","fine"));
      if(optimized.budgetRemaining!==null)targetPlan.append(el("p",money(Math.abs(optimized.budgetRemaining))+(optimized.budgetRemaining>=0?" remaining in budget":" over budget")));
      const list=el("ul");best.choices.forEach((i,j)=>list.append(el("li",data[j].count+" × "+data[j].label+" — "+store(i))));targetPlan.append(list);
    }
