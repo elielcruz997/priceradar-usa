@@ -17,6 +17,14 @@ const sum = (offer) => {
   const total = offer.price_cents + offer.shipping_cents;
   return safePrice(offer.price_cents) && safePrice(offer.shipping_cents) && safePrice(total) ? total : null;
 };
+function freshnessLabels(offer, now = Date.now()) {
+  if (providerKey(offer.provider) === "demo") return ["Fictional demo price"];
+  const observed = typeof offer.observed_at === "string" ? Date.parse(offer.observed_at) : NaN;
+  const age = now - observed;
+  if (!Number.isFinite(observed) || !Number.isFinite(age) || age < 0) return ["Price check time unknown"];
+  return [age >= 86400000 ? "Older observation (24+ hours) — confirm with retailer"
+    : "Observed within 24 hours — confirm with retailer", "Checked " + dateTime(offer.observed_at)];
+}
 function el(tag, value, className) {
   const element = document.createElement(tag);
   if (value !== undefined) element.textContent = value;
@@ -114,16 +122,7 @@ function renderOffers(offers, zip) {
     const availability = offer.available === true ? "Reported online stock" : offer.available === false ? "Not reported available online" : "";
     const details = [providerName(offer.provider), offer.condition, availability, offer.gtin ? "GTIN " + offer.gtin : "", offer.sku ? "SKU " + offer.sku : ""].filter(Boolean);
     title.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
-    const observed = typeof offer.observed_at === "string" ? Date.parse(offer.observed_at) : NaN;
-    const age = Date.now() - observed;
-    const freshness = providerKey(offer.provider) === "demo" ? "Fictional demo price"
-      : !Number.isFinite(observed) || age < 0 ? "Price check time unknown"
-      : age >= 86400000 ? "Older observation (24+ hours) — confirm with retailer"
-      : "Observed within 24 hours — confirm with retailer";
-    title.append(el("span", freshness, "fine"));
-    if (Number.isFinite(observed) && age >= 0 && providerKey(offer.provider) !== "demo") {
-      title.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
-    }
+    for (const label of freshnessLabels(offer)) title.append(el("span", label, "fine"));
     const actions = el("td"), group = el("div", undefined, "offer-actions");
     const link = httpsLink(offer.url, "Open source");
     if (link) {
