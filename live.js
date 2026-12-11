@@ -114,7 +114,16 @@ function renderOffers(offers, zip) {
     const availability = offer.available === true ? "Reported online stock" : offer.available === false ? "Not reported available online" : "";
     const details = [providerName(offer.provider), offer.condition, availability, offer.gtin ? "GTIN " + offer.gtin : "", offer.sku ? "SKU " + offer.sku : ""].filter(Boolean);
     title.append(el("strong", offer.title || "Untitled offer", "offer-title"), el("span", details.join(" · "), "fine"));
-    if (offer.observed_at) title.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    const observed = typeof offer.observed_at === "string" ? Date.parse(offer.observed_at) : NaN;
+    const age = Date.now() - observed;
+    const freshness = providerKey(offer.provider) === "demo" ? "Fictional demo price"
+      : !Number.isFinite(observed) || age < 0 ? "Price check time unknown"
+      : age >= 86400000 ? "Older observation (24+ hours) — confirm with retailer"
+      : "Observed within 24 hours — confirm with retailer";
+    title.append(el("span", freshness, "fine"));
+    if (Number.isFinite(observed) && age >= 0 && providerKey(offer.provider) !== "demo") {
+      title.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    }
     const actions = el("td"), group = el("div", undefined, "offer-actions");
     const link = httpsLink(offer.url, "Open source");
     if (link) {
