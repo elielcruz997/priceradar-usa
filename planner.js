@@ -58,10 +58,12 @@
    result.stores.forEach((s,i)=>{const box=el("div");box.append(el("span",store(i)+" · "+s.covered+"/"+data.length+" confirmed lines"),el("strong",s.total===null?"Partial "+money(s.subtotal):money(s.total)));target.append(box);});
    $("planner-result").textContent=result.cheapest===null?"Full comparison unavailable until every line is confirmed at both stores.":result.cheapest==="tie"?"Both entered baskets have the same estimated subtotal.":store(result.cheapest)+" is "+money(result.savings)+" lower on your entered item subtotals (before fees).";
    const fees=["trip-a","trip-b"].map(id=>P.cents($(id).value)),budgetText=$("trip-budget").value.trim(),budget=budgetText?P.cents(budgetText):null;
-   const optimized=fees.some(v=>v===null)||(budgetText&&budget===null)?null:P.optimize(data,fees,budget);
+   const combinedText=$("trip-combined").value.trim(),combined=combinedText?P.cents(combinedText):null;
+   const invalid=fees.some(v=>v===null)||(budgetText&&budget===null)||(combinedText&&combined===null);
+   const optimized=invalid?null:P.optimize(data,fees,budget,combined);
    const targetPlan=$("optimizer-plan");targetPlan.replaceChildren();
    const status=$("optimizer-status");
-   if(fees.some(v=>v===null)||(budgetText&&budget===null))status.textContent="Enter valid trip costs and budget.";
+   if(invalid)status.textContent="Enter valid trip costs and budget.";
    else if(!optimized?.best)status.textContent="No complete confirmed shopping plan yet.";
    else{
      const best=optimized.best;
@@ -84,10 +86,10 @@
    $("planner-add").disabled=lines.length>=15;
  }
  $("planner-add").addEventListener("click",()=>add());
- $("planner-clear").addEventListener("click",()=>{PriceRadarScanner.stop();$("trip-a").value="0";$("trip-b").value="0";$("trip-budget").value="";$("planner-export-status").textContent="";lines.length=0;$("planner-lines").replaceChildren();add();});
+ $("planner-clear").addEventListener("click",()=>{PriceRadarScanner.stop();$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("planner-export-status").textContent="";lines.length=0;$("planner-lines").replaceChildren();add();});
  for(const id of ["store-a","store-b"])$(id).addEventListener("input",()=>{const i=id==="store-b"?1:0;lines.forEach(r=>r.confirmed[i].checked=false);draw();});
  for(const id of ["mass-unit","volume-unit"])$(id).addEventListener("change",draw);
- for(const id of ["trip-a","trip-b","trip-budget"])$(id).addEventListener("input",draw);
+ for(const id of ["trip-a","trip-b","trip-combined","trip-budget"])$(id).addEventListener("input",draw);
  $("planner-export").addEventListener("click",()=>{
    const value=P.shoppingList(lines.map(r=>({label:r.label.value,quantity:r.qty.value,count:r.count.value})));
    if(!value){$("planner-export-status").textContent="Add a named item first.";return;}
@@ -97,6 +99,6 @@
    $("planner-export-status").textContent="Shopping list export requested. No prices or retailer data included.";
  });
  const draft=P.prefill(location.hash,G.canonical);if(location.hash)history.replaceState(null,"",location.pathname);add(draft||{});
- window.addEventListener("pagehide",()=>{PriceRadarScanner.stop();lines.length=0;$("planner-lines").replaceChildren();$("planner-totals").replaceChildren();$("planner-result").textContent="Plan cleared.";$("optimizer-plan").replaceChildren();$("optimizer-status").textContent="Plan cleared.";$("trip-a").value="0";$("trip-b").value="0";$("trip-budget").value="";$("planner-export-status").textContent="";});
+ window.addEventListener("pagehide",()=>{PriceRadarScanner.stop();lines.length=0;$("planner-lines").replaceChildren();$("planner-totals").replaceChildren();$("planner-result").textContent="Plan cleared.";$("optimizer-plan").replaceChildren();$("optimizer-status").textContent="Plan cleared.";$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("planner-export-status").textContent="";});
  window.addEventListener("pageshow",()=>{if(!lines.length)add();});
 })();

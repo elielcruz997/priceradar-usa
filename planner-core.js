@@ -57,8 +57,8 @@
   }
   // Enumerate the three possible store sets, charging each visited store once.
   // A plan requires a confirmed quote for every line; incomplete plans never win.
-  function optimize(rows,tripFees,budget=null){
-    if(!Array.isArray(rows)||!rows.length||rows.length>15||!Array.isArray(tripFees)||tripFees.length!==2||!tripFees.every(validCents))return null;
+  function optimize(rows,tripFees,budget=null,combinedTripFee=null){
+    if(!Array.isArray(rows)||!rows.length||rows.length>15||!Array.isArray(tripFees)||tripFees.length!==2||!tripFees.every(validCents)||(combinedTripFee!==null&&!validCents(combinedTripFee)))return null;
     const values=rows.map(row=>{
       const n=count(row.count);
       return [0,1].map(i=>{
@@ -87,7 +87,7 @@
       const used=[...new Set(choices)].sort();
       if(used.reduce((m,i)=>m|(1<<i),0)!==mask)continue;
       const subtotal=choices.reduce((s,i,line)=>s+values[line][i],0);
-      const travel=used.reduce((s,i)=>s+tripFees[i],0);
+      const travel=used.length===2&&combinedTripFee!==null?combinedTripFee:used.reduce((s,i)=>s+tripFees[i],0);
       plans.push({choices,used,subtotal,travel,total:subtotal+travel});
     }
     plans.sort((a,b)=>a.total-b.total||a.used.length-b.used.length||a.used[0]-b.used[0]);
