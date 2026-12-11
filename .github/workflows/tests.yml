@@ -22,5 +22,7 @@ jobs:
           node-version: "22"
       - run: python -m unittest discover -v
       - run: node --check live.js
+      - run: node --check hosted.js
+      - run: node test_freshness.cjs
       - run: node --check planner.js
       - run: node test_planner.cjs

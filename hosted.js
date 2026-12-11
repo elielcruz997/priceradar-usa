@@ -17,6 +17,14 @@ const sum = (offer) => {
   const total = offer.price_cents + offer.shipping_cents;
   return safePrice(offer.price_cents) && safePrice(offer.shipping_cents) && safePrice(total) ? total : null;
 };
+function freshnessLabels(offer, now = Date.now()) {
+  if (providerKey(offer.provider) === "demo") return ["Fictional demo price"];
+  const observed = typeof offer.observed_at === "string" ? Date.parse(offer.observed_at) : NaN;
+  const age = now - observed;
+  if (!Number.isFinite(observed) || !Number.isFinite(age) || age < 0) return ["Price check time unknown"];
+  return [age >= 86400000 ? "Older observation (24+ hours) — confirm with retailer"
+    : "Observed within 24 hours — confirm with retailer", "Checked " + dateTime(offer.observed_at)];
+}
 function el(tag, value, className) {
   const element = document.createElement(tag);
   if (value !== undefined) element.textContent = value;
@@ -191,7 +199,7 @@ function renderOffers(offers, zip) {
       if (Number.isSafeInteger(feedback.score)) parts.push("feedback score " + feedback.score.toLocaleString("en-US"));
       if (parts.length) meta.append(el("span", "eBay seller · " + parts.join(" · "), "fine"));
     }
-    if (offer.observed_at) meta.append(el("span", "Checked " + dateTime(offer.observed_at), "fine"));
+    for (const label of freshnessLabels(offer)) meta.append(el("span", label, "fine"));
     layout.append(thumb, meta);
     title.append(layout);
     const actions = el("td"), group = el("div", undefined, "offer-actions");
