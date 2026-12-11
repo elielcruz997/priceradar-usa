@@ -25,8 +25,16 @@
   function unitPrice(price,quantity,confirmed,basis,volumeBasis="fl oz"){
     if(!validCents(price)||confirmed!==true)return null;
     const m=measure(quantity);if(!m)return null;
-    const scale=m.dimension==="mass"?(basis==="lb"?453.59237:28.349523125):m.dimension==="volume"?(volumeBasis==="gal"?3785.411784:29.5735295625):1;
-    return {cents:price*scale/m.base,unit:m.dimension==="mass"&&basis==="lb"?"lb":m.dimension==="volume"&&volumeBasis==="gal"?"gal":m.unit};
+    const unit=m.dimension==="mass"?(basis==="lb"?"lb":basis==="kg"?"kg":"oz")
+      :m.dimension==="volume"?(volumeBasis==="gal"?"gal":volumeBasis==="l"?"l":"fl oz"):"item";
+    const scale={"lb":453.59237,"kg":1000,"oz":28.349523125,"gal":3785.411784,"l":1000,"fl oz":29.5735295625,"item":1}[unit];
+    return {cents:price*scale/m.base,unit};
+  }
+  function formatUnitPrice(value){
+    if(!value||!Number.isFinite(value.cents)||value.cents<0)return null;
+    // Do not display a positive unit cost as free when it is below one cent.
+    if(value.cents>0&&value.cents<1)return "Less than $0.01 / "+value.unit;
+    return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:4}).format(value.cents/100)+" / "+value.unit;
   }
   function estimate(rows){
     const stores=[0,1].map(i=>{
@@ -83,6 +91,6 @@
       return count(r.count)+" × "+clean(r.label,120)+(clean(r.quantity,80)?" — "+clean(r.quantity,80):"");
     }).join("\n");
   }
-  const api={cents,count,measure,unitPrice,estimate,prefill,optimize,shoppingList};
+  const api={cents,count,measure,unitPrice,formatUnitPrice,estimate,prefill,optimize,shoppingList};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.PriceRadarPlanner=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

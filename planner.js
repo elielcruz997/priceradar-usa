@@ -50,7 +50,7 @@
      r.outputs.forEach((out,i)=>{
        r.names[i].textContent=store(i);
        const p=P.cents(r.prices[i].value),u=P.unitPrice(p,r.qty.value,r.verified.checked&&r.confirmed[i].checked&&validCode,$("mass-unit").value,$("volume-unit").value);
-       out.textContent=u?money(u.cents)+" / "+u.unit+" · based on your confirmed package":"Unit price not calculated — confirm quote and a supported package quantity.";
+       out.textContent=u?P.formatUnitPrice(u)+" · based on your confirmed package":"Unit price not calculated — confirm quote and a supported package quantity.";
      });
      return {label:validCode?r.label.value:"",quantity:r.qty.value,count:r.count.value,prices:r.prices.map(p=>p.value),confirmed:r.confirmed.map(c=>c.checked)};
    });
