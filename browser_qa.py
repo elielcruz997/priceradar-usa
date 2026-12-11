@@ -227,6 +227,23 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator("#planner-clear").click()
         expect(page.locator("#trip-combined")).to_have_value("")
         expect(page.locator("#optimizer-status")).to_contain_text("No complete")
+        line = page.locator(".planner-line").first
+        line.get_by_label("Product / exact variant").fill("Sample rice")
+        line.get_by_label("Packages needed").fill("3")
+        line.get_by_label("USD per package").nth(0).fill("1")
+        line.get_by_label("USD per package").nth(1).fill("2")
+        for quote in line.get_by_label("Quote is for this exact package / variant").all():
+            quote.check()
+        page.locator("#trip-a").fill("3")
+        page.locator("#trip-b").fill("3")
+        page.locator("#trip-combined").fill("0")
+        expect(page.locator("#optimizer-status")).to_contain_text("$6.00")
+        page.locator("#trip-split").check()
+        expect(page.locator("#optimizer-status")).to_contain_text("$4.00")
+        expect(page.locator("#optimizer-plan")).to_contain_text("2 × Sample rice — Store A")
+        expect(page.locator("#optimizer-plan")).to_contain_text("1 × Sample rice — Store B")
+        page.locator("#planner-clear").click()
+        expect(page.locator("#trip-split")).not_to_be_checked()
         assert not errors, f"{name}: page errors: {errors}"
         print(f"PASS {name}: both themes, five-page navigation, demo search, filters, ZIP validation", flush=True)
     finally:

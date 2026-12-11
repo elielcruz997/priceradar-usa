@@ -60,7 +60,8 @@
    const fees=["trip-a","trip-b"].map(id=>P.cents($(id).value)),budgetText=$("trip-budget").value.trim(),budget=budgetText?P.cents(budgetText):null;
    const combinedText=$("trip-combined").value.trim(),combined=combinedText?P.cents(combinedText):null;
    const invalid=fees.some(v=>v===null)||(budgetText&&budget===null)||(combinedText&&combined===null);
-   const optimized=invalid?null:P.optimize(data,fees,budget,combined);
+   const allowSplit=$("trip-split").checked;
+   const optimized=invalid?null:P.optimize(data,fees,budget,combined,allowSplit);
    const targetPlan=$("optimizer-plan");targetPlan.replaceChildren();
    const status=$("optimizer-status");
    if(invalid)status.textContent="Enter valid trip costs and budget.";
@@ -85,18 +86,19 @@
          :"Two-store break-even: "+money(threshold)+" in total trip costs. Below this amount, two stores cost less; at this amount, they tie the best single-store total.";
        targetPlan.append(el("p",message,"fine"));
      }
-     if(!optimized.plans.some(p=>p.used.length===2))targetPlan.append(el("p","No complete two-store option using separate whole shopping lines.","fine"));
-     targetPlan.append(el("p","Each item line is purchased entirely at one store; no package splitting or route estimate.","fine"));
+     if(!optimized.plans.some(p=>p.used.length===2))targetPlan.append(el("p",allowSplit?"No complete two-store option using confirmed identical packages.":"No complete two-store option using separate whole shopping lines.","fine"));
+     targetPlan.append(el("p",allowSplit?"Identical confirmed packages may be split across stores; no different-size substitution or route estimate.":"Each item line is purchased entirely at one store; no package splitting or route estimate.","fine"));
      if(optimized.budgetRemaining!==null)targetPlan.append(el("p",money(Math.abs(optimized.budgetRemaining))+(optimized.budgetRemaining>=0?" remaining in budget":" over budget")));
-     const list=el("ul");best.choices.forEach((i,j)=>list.append(el("li",data[j].count+" × "+data[j].label+" — "+store(i))));targetPlan.append(list);
+     const list=el("ul");best.allocations.forEach((a,j)=>a.forEach((n,i)=>{if(n)list.append(el("li",n+" × "+data[j].label+" — "+store(i)));}));targetPlan.append(list);
    }
    $("planner-add").disabled=lines.length>=15;
  }
  $("planner-add").addEventListener("click",()=>add());
- $("planner-clear").addEventListener("click",()=>{PriceRadarScanner.stop();$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("planner-export-status").textContent="";lines.length=0;$("planner-lines").replaceChildren();add();});
+ $("planner-clear").addEventListener("click",()=>{PriceRadarScanner.stop();$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("trip-split").checked=false;$("planner-export-status").textContent="";lines.length=0;$("planner-lines").replaceChildren();add();});
  for(const id of ["store-a","store-b"])$(id).addEventListener("input",()=>{const i=id==="store-b"?1:0;lines.forEach(r=>r.confirmed[i].checked=false);draw();});
  for(const id of ["mass-unit","volume-unit"])$(id).addEventListener("change",draw);
  for(const id of ["trip-a","trip-b","trip-combined","trip-budget"])$(id).addEventListener("input",draw);
+ $("trip-split").addEventListener("change",draw);
  $("planner-export").addEventListener("click",()=>{
    const value=P.shoppingList(lines.map(r=>({label:r.label.value,quantity:r.qty.value,count:r.count.value})));
    if(!value){$("planner-export-status").textContent="Add a named item first.";return;}
@@ -106,6 +108,6 @@
    $("planner-export-status").textContent="Shopping list export requested. No prices or retailer data included.";
  });
  const draft=P.prefill(location.hash,G.canonical);if(location.hash)history.replaceState(null,"",location.pathname);add(draft||{});
- window.addEventListener("pagehide",()=>{PriceRadarScanner.stop();lines.length=0;$("planner-lines").replaceChildren();$("planner-totals").replaceChildren();$("planner-result").textContent="Plan cleared.";$("optimizer-plan").replaceChildren();$("optimizer-status").textContent="Plan cleared.";$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("planner-export-status").textContent="";});
+ window.addEventListener("pagehide",()=>{PriceRadarScanner.stop();lines.length=0;$("planner-lines").replaceChildren();$("planner-totals").replaceChildren();$("planner-result").textContent="Plan cleared.";$("optimizer-plan").replaceChildren();$("optimizer-status").textContent="Plan cleared.";$("trip-a").value="0";$("trip-b").value="0";$("trip-combined").value="";$("trip-budget").value="";$("trip-split").checked=false;$("planner-export-status").textContent="";});
  window.addEventListener("pageshow",()=>{if(!lines.length)add();});
 })();

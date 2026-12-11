@@ -118,3 +118,36 @@ assert.equal(P.optimize([{...rows[0],confirmed:[true,false]},{...rows[1],confirm
 const tied=rows.map(row=>({...row,prices:["1","1"]}));
 assert.equal(P.optimize(tied,[0,0]).twoStoreBreakEven,0);
 console.log("Travel break-even tests passed");
+
+// Split mode is opt-in and must preserve quantities and confirmed quote constraints.
+const splitRow={label:"Rice",count:"3",prices:["1","2"],confirmed:[true,true]};
+assert.equal(P.optimize([splitRow],[300,300],null,0).plans.length,2);
+const split=P.optimize([splitRow],[300,300],null,0,true);
+assert.equal(split.best.total,400);
+assert.deepEqual(split.best.allocations,[[2,1]]);
+assert.equal(P.optimize([{...splitRow,confirmed:[true,false]}],[300,300],null,0,true).plans.length,1);
+assert.equal(P.optimize([{...splitRow,count:"1"}],[300,300],null,0,true).plans.length,2);
+assert.deepEqual(P.optimize([{...splitRow,count:"99",prices:["0","0"]}],[1,1],null,0,true).best.allocations,[[98,1]]);
+for(let scenario=0;scenario<729;scenario++){
+  let n=scenario;
+  const sample=Array.from({length:3},(_,j)=>({label:"Item "+j,count:String(j+1),prices:[0,1].map(()=>{const v=n%3;n=Math.floor(n/3);return ["","0","1"][v];}),confirmed:[true,true]}));
+  for(const fees of [[0,0],[0,100],[100,0],[50,50]])for(const combined of [null,0,125]){
+    const expected=new Map();
+    for(let a=0;a<=1;a++)for(let b=0;b<=2;b++)for(let c=0;c<=3;c++){
+      const alloc=[a,b,c].map((x,j)=>[x,j+1-x]);
+      let subtotal=0,valid=true;
+      for(let j=0;j<3;j++)for(let i=0;i<2;i++)if(alloc[j][i]){
+        const p=P.cents(sample[j].prices[i]);if(p===null)valid=false;else subtotal+=alloc[j][i]*p;
+      }
+      if(!valid)continue;
+      const used=[0,1].filter(i=>alloc.some(x=>x[i]>0)),key=used.join(",");
+      const total=subtotal+(used.length===2&&combined!==null?combined:used.reduce((s,i)=>s+fees[i],0));
+      expected.set(key,Math.min(expected.get(key)??Infinity,total));
+    }
+    const result=P.optimize(sample,fees,null,combined,true);
+    assert.deepEqual(Object.fromEntries(result.plans.map(p=>[p.used.join(","),p.total])),Object.fromEntries(expected));
+    for(const plan of result.plans)plan.allocations.forEach((a,j)=>{assert.equal(a[0]+a[1],j+1);a.forEach((v,i)=>{assert.ok(Number.isInteger(v)&&v>=0);if(v)assert.notEqual(P.cents(sample[j].prices[i]),null);});});
+    assert.equal(result.best?.total??null,expected.size?Math.min(...expected.values()):null);
+  }
+}
+console.log("Optional package splitting tests passed (8748 scenarios)");
