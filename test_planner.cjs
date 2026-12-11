@@ -91,3 +91,17 @@ assert.equal(P.optimize([rows[0]],[0,0]).plans.some(p=>p.used.length===2),false)
 const sameStore=[{...rows[0],prices:["1","2"]},{...rows[1],prices:["1","4"]}];
 assert.equal(P.optimize(sameStore,[0,0]).plans.find(p=>p.used.length===2).total,500);
 console.log("Exhaustive shopping option tests passed (2916 scenarios)");
+
+// Combined trip cost is an explicit override for two-store plans only.
+let combined=P.optimize(rows,[200,200],1000,50);
+assert.equal(combined.best.total,750);
+assert.equal(combined.best.travel,50);
+assert.equal(combined.budgetRemaining,250);
+assert.equal(combined.plans.find(p=>p.used.join(",")==="0").total,1000);
+assert.equal(combined.plans.find(p=>p.used.join(",")==="1").total,1100);
+assert.equal(P.optimize(rows,[200,200],null,0).best.total,700);
+assert.equal(P.optimize(rows,[200,200],null,1000).best.total,1000);
+assert.equal(P.optimize(rows,[200,200],null,null).best.total,1000);
+assert.equal(P.optimize([rows[0]],[200,200],null,0).best.total,800);
+for(const invalid of [-1,0.5,NaN,Infinity,"0",100000001])assert.equal(P.optimize(rows,[200,200],null,invalid),null);
+console.log("Combined trip cost tests passed");
