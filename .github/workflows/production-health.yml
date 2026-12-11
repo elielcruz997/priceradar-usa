@@ -1,0 +1,21 @@
+name: Independent production health
+on:
+  pull_request:
+    branches: [v0.3-hosted-beta]
+    paths:
+      - '.github/workflows/production-health.yml'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public health response
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --proto '=https' --connect-timeout 15 --max-time 100 --retry 1 --retry-max-time 120 --output health.json --write-out '%{http_code}' https://priceradar-usa-beta.onrender.com/health)
+          test "$status" = 200
+          python -c 'import json; data=json.load(open("health.json")); assert isinstance(data, dict) and data.get("ok") is True, "Unexpected health response"'
+          echo "Public HTTPS health endpoint returned HTTP 200 and ok=true"
