@@ -73,6 +73,17 @@
         return eligible.sort((a,b)=>prices[a]-prices[b]||a-b)[0]??null;
       });
       if(choices.some(i=>i===null))continue;
+      // For a two-store comparison, require at least one line at each store.
+      // If greedy choices use only one store, move the cheapest eligible line
+      // to the other store. This is optimal because all move penalties are nonnegative.
+      if(mask===3&&choices.every(i=>i===choices[0])){
+        if(choices.length<2)continue;
+        const from=choices[0],to=1-from;
+        const candidates=values.map((p,j)=>({j,penalty:p[to]===null?Infinity:p[to]-p[from]}))
+          .filter(c=>Number.isFinite(c.penalty)).sort((a,b)=>a.penalty-b.penalty||a.j-b.j);
+        if(!candidates.length)continue;
+        choices[candidates[0].j]=to;
+      }
       const used=[...new Set(choices)].sort();
       if(used.reduce((m,i)=>m|(1<<i),0)!==mask)continue;
       const subtotal=choices.reduce((s,i,line)=>s+values[line][i],0);

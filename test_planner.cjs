@@ -64,3 +64,30 @@ assert.equal(P.formatUnitPrice({cents:0.1,unit:"item"}),"Less than $0.01 / item"
 assert.equal(P.formatUnitPrice({cents:0,unit:"item"}),"$0.00 / item");
 assert.equal(P.formatUnitPrice({cents:12.345,unit:"oz"}),"$0.1235 / oz");
 assert.equal(P.formatUnitPrice(null),null);
+
+// Compare every feasible store set against exhaustive assignments (whole lines).
+for(let scenario=0;scenario<729;scenario++){
+  let n=scenario;
+  const sample=Array.from({length:3},(_,j)=>{
+    const prices=[0,1].map(()=>{const v=n%3;n=Math.floor(n/3);return ["","0","1"][v];});
+    return {label:"Item "+j,count:String(j+1),prices,confirmed:[true,true]};
+  });
+  for(const fees of [[0,0],[0,100],[100,0],[50,50]]){
+    const expected=new Map();
+    for(let assignment=0;assignment<8;assignment++){
+      const choices=sample.map((_,j)=>(assignment>>j)&1);
+      const costs=choices.map((i,j)=>{const p=P.cents(sample[j].prices[i]);return p===null?null:p*(j+1);});
+      if(costs.includes(null))continue;
+      const used=[...new Set(choices)].sort(),key=used.join(",");
+      const total=costs.reduce((a,b)=>a+b,0)+used.reduce((a,i)=>a+fees[i],0);
+      expected.set(key,Math.min(expected.get(key)??Infinity,total));
+    }
+    const result=P.optimize(sample,fees);
+    assert.deepEqual(Object.fromEntries(result.plans.map(p=>[p.used.join(","),p.total])),Object.fromEntries(expected));
+    assert.equal(result.best?.total??null,expected.size?Math.min(...expected.values()):null);
+  }
+}
+assert.equal(P.optimize([rows[0]],[0,0]).plans.some(p=>p.used.length===2),false);
+const sameStore=[{...rows[0],prices:["1","2"]},{...rows[1],prices:["1","4"]}];
+assert.equal(P.optimize(sameStore,[0,0]).plans.find(p=>p.used.length===2).total,500);
+console.log("Exhaustive shopping option tests passed (2916 scenarios)");

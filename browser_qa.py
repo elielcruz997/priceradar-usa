@@ -196,6 +196,22 @@ def check(browser, base_url, name, viewport, mobile=False):
             page.locator("#planner-export").click()
         assert downloaded.value.suggested_filename == "priceradar-shopping-list.txt"
         assert downloaded.value.path().read_text(encoding="utf-8").strip() == "1 × Sample milk — 1 gal"
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store B — $4.99")
+        expect(page.locator("#optimizer-plan")).to_contain_text("No complete two-store option")
+        page.locator("#planner-add").click()
+        second = page.locator(".planner-line").nth(1)
+        second.get_by_label("Product / exact variant").fill("Sample bread")
+        second.get_by_label("USD per package").nth(0).fill("5")
+        second.get_by_label("USD per package").nth(1).fill("1")
+        for quote in second.get_by_label("Quote is for this exact package / variant").all():
+            quote.check()
+        expect(page.locator("#optimizer-status")).to_contain_text("$4.49")
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store A + Store B — $4.49")
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store B — $5.99")
+        page.locator("#trip-a").fill("2")
+        expect(page.locator("#optimizer-status")).to_contain_text("$5.99")
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store A + Store B — $6.49")
+        expect(page.locator("#optimizer-plan")).to_contain_text("$0.50 more")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.locator("#planner-clear").click()
         expect(page.locator("#optimizer-status")).to_contain_text("No complete")
