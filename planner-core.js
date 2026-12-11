@@ -92,7 +92,11 @@
     }
     plans.sort((a,b)=>a.total-b.total||a.used.length-b.used.length||a.used[0]-b.used[0]);
     const best=plans[0]??null, single=plans.find(p=>p.used.length===1)??null;
-    return {best,plans,savingsVsSingle:best&&single?single.total-best.total:null,
+    // Compare total single-store cost with two-store items alone.
+    // Negative means even a free combined trip cannot match the single-store total.
+    const two=plans.find(p=>p.used.length===2)??null;
+    const twoStoreBreakEven=single&&two?single.total-two.subtotal:null;
+    return {best,plans,twoStoreBreakEven,savingsVsSingle:best&&single?single.total-best.total:null,
             budgetRemaining:best&&validCents(budget)?budget-best.total:null};
   }
   // Export only user-entered shopping-list fields, never fetched offers or prices.
