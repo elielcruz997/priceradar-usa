@@ -229,6 +229,7 @@ def check(browser, base_url, name, viewport, mobile=False):
         expect(page.locator("#optimizer-status")).to_contain_text("No complete")
         line = page.locator(".planner-line").first
         line.get_by_label("Product / exact variant").fill("Sample rice")
+        expect(page.locator("#optimizer-plan")).to_contain_text("1 of 1 item lines need")
         line.get_by_label("Packages needed").fill("3")
         line.get_by_label("USD per package").nth(0).fill("1")
         line.get_by_label("USD per package").nth(1).fill("2")
@@ -238,6 +239,7 @@ def check(browser, base_url, name, viewport, mobile=False):
         page.locator("#trip-b").fill("3")
         page.locator("#trip-combined").fill("0")
         expect(page.locator("#optimizer-status")).to_contain_text("$6.00")
+        expect(page.locator("#optimizer-plan")).not_to_contain_text("item lines need")
         page.locator("#trip-split").check()
         expect(page.locator("#optimizer-status")).to_contain_text("$4.00")
         expect(page.locator("#optimizer-plan")).to_contain_text("2 × Sample rice — Store A")

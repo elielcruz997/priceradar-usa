@@ -65,7 +65,11 @@
    const targetPlan=$("optimizer-plan");targetPlan.replaceChildren();
    const status=$("optimizer-status");
    if(invalid)status.textContent="Enter valid trip costs and budget.";
-   else if(!optimized?.best)status.textContent="No complete confirmed shopping plan yet.";
+   else if(!optimized?.best){
+     status.textContent="No complete confirmed shopping plan yet.";
+     const missing=data.filter(row=>!row.label.trim()||P.count(row.count)===null||!row.prices.some((p,i)=>P.cents(p)!==null&&row.confirmed[i]===true));
+     if(missing.length)targetPlan.append(el("p",missing.length+" of "+data.length+" item lines need a valid product, package count and at least one confirmed quote.","fine"));
+   }
    else{
      const best=optimized.best;
      status.textContent="Lowest estimated total: "+money(best.total)+" · "+best.used.map(store).join(" + ");
