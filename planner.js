@@ -89,7 +89,13 @@
      if(!optimized.plans.some(p=>p.used.length===2))targetPlan.append(el("p",allowSplit?"No complete two-store option using confirmed identical packages.":"No complete two-store option using separate whole shopping lines.","fine"));
      targetPlan.append(el("p",allowSplit?"Identical confirmed packages may be split across stores; no different-size substitution or route estimate.":"Each item line is purchased entirely at one store; no package splitting or route estimate.","fine"));
      if(optimized.budgetRemaining!==null)targetPlan.append(el("p",money(Math.abs(optimized.budgetRemaining))+(optimized.budgetRemaining>=0?" remaining in budget":" over budget")));
-     const list=el("ul");best.allocations.forEach((a,j)=>a.forEach((n,i)=>{if(n)list.append(el("li",n+" × "+data[j].label+" — "+store(i)));}));targetPlan.append(list);
+     for(const i of best.used){
+       const subtotal=best.allocations.reduce((sum,a,j)=>sum+(a[i]?a[i]*P.cents(data[j].prices[i]):0),0);
+       targetPlan.append(el("h3",store(i)+" shopping list — "+money(subtotal)+" in items"));
+       const list=el("ul");
+       best.allocations.forEach((a,j)=>{if(a[i])list.append(el("li",a[i]+" × "+data[j].label+" — "+store(i)));});
+       targetPlan.append(list);
+     }
    }
    $("planner-add").disabled=lines.length>=15;
  }
