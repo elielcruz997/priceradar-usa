@@ -242,6 +242,8 @@ def check(browser, base_url, name, viewport, mobile=False):
         expect(page.locator("#optimizer-status")).to_contain_text("$4.00")
         expect(page.locator("#optimizer-plan")).to_contain_text("2 × Sample rice — Store A")
         expect(page.locator("#optimizer-plan")).to_contain_text("1 × Sample rice — Store B")
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store A shopping list — $2.00 in items")
+        expect(page.locator("#optimizer-plan")).to_contain_text("Store B shopping list — $2.00 in items")
         page.locator("#planner-clear").click()
         expect(page.locator("#trip-split")).not_to_be_checked()
         assert not errors, f"{name}: page errors: {errors}"
